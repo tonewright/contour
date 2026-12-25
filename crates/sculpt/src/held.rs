@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use contour_sparse::Cholesky;
+use fx_hash::FxMap;
 use rayon::prelude::*;
-use std::collections::HashMap;
 
 use contour_math::{cross, dot, mat_vec as times, nearest, norm as length, point_key, sub, IDENTITY3};
 
@@ -43,7 +43,7 @@ pub fn held(
     let mut node_of = vec![0usize; rest.len()];
     // Only points equal to the bit are one: a seam's split vertices are copies, and modelled detail can sit 0.05 mm
     // apart, which a rounded key would fold into one point.
-    let mut nodes: HashMap<[u64; 3], usize> = HashMap::default();
+    let mut nodes: FxMap<[u64; 3], usize> = FxMap::default();
     let mut members: Vec<Vec<usize>> = Vec::new();
     for (v, p) in rest.iter().enumerate() {
         let next = members.len();

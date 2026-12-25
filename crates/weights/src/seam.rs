@@ -7,8 +7,7 @@
 use contour_math::triangles::{Point, Triangles};
 use contour_math::{add, dot, scale, unit, Vec3};
 use contour_skin::heaviest;
-
-use std::collections::HashMap;
+use fx_hash::FxMap;
 
 use crate::influence::{blended, W};
 use crate::weld::{fill, near_key, rings_behind, Key, Shape};
@@ -213,7 +212,7 @@ pub struct Around {
 /// the piece.
 pub fn around(piece: &Weighted, selected: &[usize], rings: usize) -> Option<Around> {
     let count = piece.positions.len();
-    let mut keys: HashMap<Key, u32> = HashMap::default();
+    let mut keys: FxMap<Key, u32> = FxMap::default();
     let point: Vec<u32> =
         piece.positions.iter().enumerate().map(|(v, &p)| *keys.entry(near_key(p)).or_insert(v as u32)).collect();
     let triangles = piece.indices.as_chunks::<3>().0;

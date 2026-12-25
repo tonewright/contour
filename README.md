@@ -15,11 +15,15 @@ The initial extraction is available on `main`. The APIs are pre-release. See the
 | [contour-skin](crates/skin/src/lib.rs) | Choosing influences, packing weights and posing vertices | None |
 | [contour-falloff](crates/falloff/src/lib.rs) | Smooth brush and deformation curves | None |
 | [contour-sparse](crates/sparse/src/lib.rs) | Factoring sparse positive definite systems for repeated solves | None |
-| [contour-weights](crates/weights/src/lib.rs) | Welding, filling, smoothing and transferring skin weights | Math, skin, Rayon |
-| [contour-sculpt](crates/sculpt/src/lib.rs) | Surface brush reach and pose-space editing | Math, skin, sparse, falloff, Rayon |
+| [contour-weights](crates/weights/src/lib.rs) | Welding, filling, smoothing and transferring skin weights | Math, skin, Tacet fx-hash, Rayon |
+| [contour-sculpt](crates/sculpt/src/lib.rs) | Surface brush reach and pose-space editing | Math, skin, sparse, falloff, Tacet fx-hash, Rayon |
 | [contour-delta-mush](crates/delta-mush/src/lib.rs) | Restoring volume after deformation | Math, sparse |
 
 ## Try it
+
+The full workspace uses [Tacet](https://github.com/tonewright/tacet) at a pinned revision.
+Use your existing Tonewright Git access. If Cargo needs the Git CLI, set
+`CARGO_NET_GIT_FETCH_WITH_CLI=true` in your environment. CI uses the Tonewright dependency reader.
 
 With rustup installed, run `cargo test --locked --workspace` from this checkout.
 Run `cargo doc --locked --workspace --no-deps --open` for the API reference.

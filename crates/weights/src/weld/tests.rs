@@ -132,3 +132,15 @@ fn points_a_hair_apart_either_side_of_a_cell_stand_at_one_place_once_placed_and_
     assert_eq!((near_key(placed[0]), placed[0]), (near_key(placed[1]), placed[1]));
     assert_eq!(placed[2], [1.6e-5, 0.0, 0.0]);
 }
+
+#[test]
+fn the_lookup_keeps_the_first_point_number_across_split_vertices() {
+    let a = [1.0, 0.0, 0.0];
+    let b = [0.0, 0.0, 0.0];
+    let first = Piece { positions: vec![a, b], ..Piece::default() };
+    let second = Piece { positions: vec![b, a], ..Piece::default() };
+    let (shape, keys): (Shape, fx_hash::FxMap<Key, usize>) = Shape::of(&[first.weighted(), second.weighted()]);
+    assert_eq!(keys.len(), 2);
+    assert_eq!((keys[&near_key(a)], keys[&near_key(b)]), (0, 1));
+    assert_eq!(shape.node(1), [1, 0]);
+}

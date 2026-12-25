@@ -13,7 +13,7 @@ This guide applies to people and AI coding agents in this repository.
 ## Keep the library independent
 
 - Keep math and skin usable with the standard library alone. Avoid local path dependencies outside this
-  workspace. A clean checkout must build without access to other private repositories.
+  workspace. Pin shared Tonewright dependencies by revision and keep them limited to the crates that need them.
 - Accept numeric data and slices. Keep Blender objects, glTF accessors, game layouts, UI, file handling
   and coordinate conversion at the caller. Never add application fixtures to library tests.
 - Preserve first encounter order, tie breaks, accumulation order and byte totals. Explain changes to

@@ -22,8 +22,10 @@ the same revision. The workspace uses `GPL-3.0-or-later`. Dependencies retain th
 - Renamed Rust imports and packages, separated influence and pose operations from mesh decoding,
   formatted the sources and replaced references to host manuals with local documentation.
 - Shared the weld key between weight transfer and delta mush. The weights module re-exports the key.
-- Replaced Tacet's `FxMap` with standard `HashMap`. This changes the map type exposed by `Shape::of`.
-  Callers that name the type explicitly need an update. Lookup performance has yet to be compared.
+- Kept the original Tacet pin for the weld lookup and sculpt operations. The initial import briefly
+  used standard maps before restoring the `FxMap` type required by Overtone's transfer cache.
+- Adapted the [Cadenza dependency action](https://github.com/tonewright/cadenza/blob/6c57d292ddd0bea61741aa459cdee7e7ff82995f/.github/actions/inlay/action.yml)
+  for read-only access to Tacet during CI.
 - Used disjoint rows for the Jacobi rotation and direct array conversions on scalar targets.
   Added runnable math and skin examples and a test at the weld grid boundary.
 

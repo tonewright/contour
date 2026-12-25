@@ -3,7 +3,7 @@
 Read the [shared guide](CLAUDE.md), [code of conduct](CODE_OF_CONDUCT.md) and
 [geometry contracts](docs/BOUNDARIES.md). Report sensitive issues [privately](SECURITY.md).
 
-Use rustup with the pinned stable toolchain. Work on one behavior at a time. Start with a synthetic
+Use rustup with the pinned stable toolchain and [Git access to Tacet](README.md#try-it). Work on one behavior at a time. Start with a synthetic
 regression test in the owning package. For example, run `cargo test --locked -p contour-math weld`
 to check grid rounding. Compare the old and new results for affected consumers when possible.
 

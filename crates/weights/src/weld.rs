@@ -4,11 +4,12 @@
 //! Pieces welded by position into one surface, and the passes weights take over it: the fill from the points that hold
 //! them, the pieces lying on others and the smoothing, each over the whole surface or only where weights changed.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::OnceLock;
 
 use contour_math::triangles::{Bounds, Triangles};
 use contour_math::{add, dot, scale, sub, unit, Vec3};
+use fx_hash::FxMap;
 use rayon::prelude::*;
 
 use crate::influence::{blended, W};
@@ -42,8 +43,8 @@ pub struct Shape {
 impl Shape {
     /// `pieces` welded by [`near_key`], with the point each key names.
     /// Points are numbered on first encounter. Map iteration order is unspecified.
-    pub fn of(pieces: &[Weighted]) -> (Shape, HashMap<Key, usize>) {
-        let (mut keys, mut node, mut members): (HashMap<Key, usize>, Vec<_>, Vec<Vec<_>>) = Default::default();
+    pub fn of(pieces: &[Weighted]) -> (Shape, FxMap<Key, usize>) {
+        let (mut keys, mut node, mut members): (FxMap<Key, usize>, Vec<_>, Vec<Vec<_>>) = Default::default();
         for (k, p) in pieces.iter().enumerate() {
             let mut of = Vec::with_capacity(p.positions.len());
             for (v, &at) in p.positions.iter().enumerate() {
@@ -294,7 +295,7 @@ pub fn under(
 /// Each point lying over another group given the weights `lying` holds where it lies, where its group lies over that
 /// one more than that one over it; every other point keeps its own.
 pub fn lied(shape: &Shape, lying: &[W], under: &[Lies]) -> Vec<W> {
-    let mut over: HashMap<(usize, usize), usize> = HashMap::default();
+    let mut over: FxMap<(usize, usize), usize> = FxMap::default();
     for (n, at) in under.iter().enumerate() {
         if let Some((tri, _)) = at {
             *over.entry((shape.group[n], shape.group[tri[0]])).or_default() += 1;

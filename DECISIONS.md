@@ -20,6 +20,7 @@ outputs before claiming general scale or capacity support.
 
 ## 4. Keep standalone builds reproducible
 
-Use standard maps for lookup and assign identifiers during traversal. A hash table's iteration order
+Use the same pinned Tacet `fx-hash` revision as Overtone for weights and sculpt. This preserves
+the map type that Overtone stores for incremental transfers. Assign identifiers during traversal. A hash table's iteration order
 must never determine output. Keep Rayon confined to weights and sculpt. Verify dependency changes
 with `cargo tree -p contour-skin` and `cargo tree -p contour-math`.

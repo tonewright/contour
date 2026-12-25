@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 contour-falloff.workspace = true
 contour-math.workspace = true
-rayon.workspace = true
 contour-skin.workspace = true
 contour-sparse.workspace = true
+fx-hash.workspace = true
+rayon.workspace = true

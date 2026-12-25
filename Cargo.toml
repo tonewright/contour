@@ -15,4 +15,5 @@ contour-falloff = { path = "crates/falloff" }
 contour-math = { path = "crates/math" }
 contour-skin = { path = "crates/skin" }
 contour-sparse = { path = "crates/sparse" }
+fx-hash = { git = "https://github.com/tonewright/tacet", rev = "4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c" }
 rayon = "1"

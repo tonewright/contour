@@ -14,7 +14,7 @@
 ## Surface tools
 
 - Compare representative weld, transfer, sculpt and deformation results and timings. Include seams,
-  disconnected pieces and large meshes. Review explicit map types at `Shape::of` call sites.
+  disconnected pieces and large meshes. Verify incremental transfer after a weld changes.
 - Give consumers control over influence capacity and distance tolerances where required. Preserve
   the existing defaults with regression tests.
 - Move each consumer to its tested revision independently. Remove duplicate source in Overtone only
