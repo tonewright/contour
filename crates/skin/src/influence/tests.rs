@@ -64,3 +64,48 @@ fn float_weights_take_the_shares_of_their_parts() {
     bytes(&[(0u16, 0.3), (1, 0.6), (2, 0.1)], &mut out);
     assert_eq!(out, [76, 153, 26]);
 }
+
+#[test]
+fn many_bones_match_encounter_order_and_exact_loss_on_both_sides_of_the_cutoff() {
+    for count in [1, 8, 31, 32, 33, 127, 512] {
+        let pairs: Vec<_> =
+            (0..count * 3).map(|i| (((i * 19) % count) as u16, ((i * 11) % 23 + 1) as f64 / 31.)).collect();
+        for keep in [0, 1, 8, 32, usize::MAX] {
+            let mut reference: Vec<(u16, f64)> = Vec::new();
+            for &(id, w) in &pairs {
+                if let Some(item) = reference.iter_mut().find(|row| row.0 == id) {
+                    item.1 += w;
+                } else {
+                    reference.push((id, w));
+                }
+            }
+            let mut dropped = 0.;
+            while reference.len() > keep {
+                let key = |i: usize| (reference[i].1.to_bits(), std::cmp::Reverse(reference[i].0));
+                let at = (0..reference.len()).min_by_key(|&i| key(i)).unwrap();
+                dropped += reference.remove(at).1;
+            }
+            let total: f64 = reference.iter().map(|r| r.1).sum();
+            for r in &mut reference {
+                r.1 /= total;
+            }
+            let mut actual = vec![(99, 0.)];
+            let loss = heaviest(pairs.iter().copied(), keep, &mut actual);
+            assert_eq!(actual, reference);
+            assert_eq!(loss, if total > 0. { dropped / (total + dropped) } else { 0. });
+        }
+    }
+}
+
+#[test]
+fn byte_rounding_agrees_with_integer_parts_across_the_stack_buffer_boundary() {
+    for n in 1..=32 {
+        let mut packed = vec![11; n + 1];
+        bytes(&vec![(0, 1.); n], &mut packed);
+        let mut expected = vec![0; n];
+        shares(&vec![1; n], &mut expected);
+        assert_eq!(&packed[..n], expected);
+        assert_eq!(packed[n], 11);
+        assert_eq!(expected.iter().map(|&x| u16::from(x)).sum::<u16>(), 255);
+    }
+}
