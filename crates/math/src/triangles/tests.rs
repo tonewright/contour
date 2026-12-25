@@ -127,3 +127,41 @@ fn a_box_reaches_the_points_within_the_reach_of_its_faces_and_corners_and_an_emp
     assert!(!cube.reaches([-0.5, -0.5, 4.5], 0.85));
     assert!(!Bounds::round(std::iter::empty()).reaches([0.0; 3], 1e100));
 }
+
+#[test]
+fn collapsed_edges_still_project_onto_the_remaining_segment() {
+    let a = [0.; 3];
+    let b = [2., 0., 0.];
+    let p = [0.5, 1., 0.];
+    for corners in [[a, a, b], [a, b, a], [a, b, b], [b, a, a], [b, b, a], [b, a, b]] {
+        let hit = Triangles::new(vec![corners]).nearest(p, 1., |_, _| true).unwrap();
+        assert_eq!(hit.distance, 1.);
+        assert_eq!(hit.shares.iter().sum::<f64>(), 1.);
+        assert_eq!((0..3).map(|i| hit.shares[i] * corners[i][0]).sum::<f64>(), 0.5);
+    }
+    assert_eq!(closest(p, [a; 3]).0, a);
+}
+
+#[test]
+fn a_rounded_reach_includes_a_corner_even_when_its_square_rounds_down() {
+    let p = [1.; 3];
+    let reach = 3.0_f64.sqrt();
+    assert!(reach * reach < 3.0);
+    let at = [0.; 3];
+    assert!(Bounds::round([at].into_iter()).reaches(p, reach));
+    assert_eq!(crate::kdtree::Near::new(vec![at]).nearest_where(p, reach, |_| true), Some(0));
+    assert!(!Bounds::round(std::iter::empty()).reaches(p, f64::INFINITY));
+    let tree = Triangles::new(vec![[at; 3]; 10]);
+    assert_eq!(tree.nearest(p, reach, |_, _| true).unwrap().triangle, 0);
+    for r in [reach.next_down(), reach, reach.next_up()] {
+        let expected = r >= reach;
+        assert_eq!(tree.nearest(p, r, |_, _| true).is_some(), expected);
+        assert_eq!(Bounds::round([at].into_iter()).reaches(p, r), expected);
+        assert_eq!(crate::kdtree::Near::new(vec![at]).nearest_where(p, r, |_| true).is_some(), expected);
+    }
+    for r in [-1., f64::NAN] {
+        assert!(!Bounds::round([at].into_iter()).reaches(at, r));
+        assert!(tree.nearest(at, r, |_, _| true).is_none());
+        assert!(crate::kdtree::Near::new(vec![at]).nearest_where(at, r, |_| true).is_none());
+    }
+}

@@ -16,34 +16,41 @@
 //! assert_eq!(transform.inverse().unwrap().apply(moved), point);
 //! ```
 
+/// A three-component point, direction or offset in double precision.
 pub type Vec3 = [f64; 3];
 /// Rows.
 pub type Mat3 = [[f64; 3]; 3];
 
+/// Identity matrix for three-dimensional vectors.
 pub const IDENTITY3: Mat3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 macro_rules! vectors {
     ($real:ty, $bits:ty) => {
+        /// Componentwise sum.
         #[inline]
         pub fn add(a: [$real; 3], b: [$real; 3]) -> [$real; 3] {
             [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
         }
 
+        /// Componentwise difference `a - b`.
         #[inline]
         pub fn sub(a: [$real; 3], b: [$real; 3]) -> [$real; 3] {
             [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
         }
 
+        /// Multiply each component by a scalar.
         #[inline]
         pub fn scale(a: [$real; 3], s: $real) -> [$real; 3] {
             [a[0] * s, a[1] * s, a[2] * s]
         }
 
+        /// Euclidean inner product.
         #[inline]
         pub fn dot(a: [$real; 3], b: [$real; 3]) -> $real {
             a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
         }
 
+        /// Right-handed cross product `a × b`.
         #[inline]
         pub fn cross(a: [$real; 3], b: [$real; 3]) -> [$real; 3] {
             [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -54,6 +61,7 @@ macro_rules! vectors {
             a.map(|c| (c + 0.0).to_bits())
         }
 
+        /// Euclidean length.
         #[inline]
         pub fn norm(a: [$real; 3]) -> $real {
             dot(a, a).sqrt()
@@ -91,11 +99,13 @@ pub fn reflection(normal: Vec3) -> Mat3 {
     std::array::from_fn(|r| std::array::from_fn(|c| IDENTITY3[r][c] - 2.0 * normal[r] * normal[c]))
 }
 
+/// Multiply a column vector by a row-major matrix.
 #[inline]
 pub fn mat_vec(m: &Mat3, v: Vec3) -> Vec3 {
     [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
 }
 
+/// Compose two linear transforms, applying `b` first and `a` second.
 pub fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
     let mut out = [[0.0; 3]; 3];
     for (r, row) in out.iter_mut().enumerate() {
@@ -106,10 +116,12 @@ pub fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
     out
 }
 
+/// Exchange rows and columns.
 pub fn transpose(m: &Mat3) -> Mat3 {
     [[m[0][0], m[1][0], m[2][0]], [m[0][1], m[1][1], m[2][1]], [m[0][2], m[1][2], m[2][2]]]
 }
 
+/// Invert a matrix. Return `None` for a nonfinite determinant or one with magnitude below 1e-18.
 pub fn inverse(m: &Mat3) -> Option<Mat3> {
     let c0 = cross(m[1], m[2]);
     let det = dot(m[0], c0);
@@ -151,7 +163,9 @@ pub mod cells;
 mod eigen;
 pub mod kdtree;
 pub mod lanes;
+pub mod mesh;
 mod near;
+/// Encode and decode unit directions in two coordinates.
 pub mod octahedral;
 pub mod triangles;
 mod turn;

@@ -29,8 +29,11 @@ pub struct Triangles {
 /// A point of a triangle: which, its barycentric weights there, and how far it lies.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
+    /// Index into the original input, including any skipped triangles.
     pub triangle: usize,
+    /// Barycentric weights in corner order.
     pub shares: [f64; 3],
+    /// Euclidean distance from the query in input units.
     pub distance: f64,
 }
 
@@ -96,29 +99,31 @@ impl Bounds {
 
     /// Whether `p` lies within `reach` of the box, its faces included.
     pub fn reaches(&self, p: Vec3, reach: f64) -> bool {
-        gap(p, self.low, self.high) <= reach * reach
+        reach >= 0.0 && self.low[0] <= self.high[0] && gap(p, self.low, self.high).sqrt() <= reach
     }
 }
 
 impl Triangles {
     /// `corners` held for [`nearest`](Self::nearest). A triangle with a corner that is not finite is never found.
     pub fn new(corners: Vec<[Vec3; 3]>) -> Triangles {
-        let kept = || corners.iter().filter(|t| usable(t));
-        let mut widths: Vec<f64> = kept()
-            .map(|t| (0..3).map(|a| span(t, a)).map(|(lo, hi)| hi - lo).fold(0.0, f64::max))
-            .filter(|w| *w > 0.0)
-            .collect();
-        widths.sort_by(f64::total_cmp);
-        let whole: [(f64, f64); 3] = std::array::from_fn(|a| {
-            kept().map(|t| span(t, a)).fold((f64::INFINITY, f64::NEG_INFINITY), |w, s| (w.0.min(s.0), w.1.max(s.1)))
-        });
-        let extent = whole.iter().map(|w| w.1 - w.0).fold(0.0, f64::max);
-        let width = widths.get(widths.len() / 2).copied().unwrap_or(1.0).max(extent / ACROSS).max(1e-6);
-        let mut order: Vec<u32> = (0..corners.len()).filter(|&t| usable(&corners[t])).map(|t| t as u32).collect();
+        let mut order = Vec::with_capacity(corners.len());
+        let mut widths = Vec::with_capacity(corners.len());
+        for (i, t) in corners.iter().enumerate().filter(|(_, t)| usable(t)) {
+            order.push(i as u32);
+            let width = (0..3).map(|a| span(t, a)).map(|(lo, hi)| hi - lo).fold(0.0, f64::max);
+            if width > 0.0 {
+                widths.push(width);
+            }
+        }
+        let count = widths.len();
+        let median = if count == 0 { 1.0 } else { *widths.select_nth_unstable_by(count / 2, f64::total_cmp).1 };
+        drop(widths);
         let mut nodes = Vec::with_capacity(order.len());
         if !order.is_empty() {
             grown(&mut nodes, &mut order, 0, &corners);
         }
+        let extent = nodes.first().map_or(0.0, |root| sub(root.high, root.low).into_iter().fold(0.0, f64::max));
+        let width = median.max(extent / ACROSS).max(1e-6);
         Triangles { corners, width, nodes, order }
     }
 
@@ -132,7 +137,11 @@ impl Triangles {
     pub fn nearest(&self, p: Vec3, reach: f64, keep: impl Fn(usize, [f64; 3]) -> bool) -> Option<Point> {
         let mut best: Option<Point> = None;
         let root = self.nodes.first()?;
-        let mut limit = reach * reach;
+        if reach.is_nan() || reach < 0.0 {
+            return None;
+        }
+        // Squaring a rounded distance can exclude another triangle tied at that distance.
+        let mut limit = reach.next_up().powi(2);
         let mut stack = [(0u32, 0.0); DEPTH];
         stack[0].1 = away(p, root);
         let mut top = 1;
@@ -159,7 +168,7 @@ impl Triangles {
                 let nearer = best.is_none_or(|b| distance.total_cmp(&b.distance).then(t.cmp(&b.triangle)).is_lt());
                 if distance.is_finite() && distance <= reach && nearer && keep(t, shares) {
                     best = Some(Point { triangle: t, shares, distance });
-                    limit = limit.min(distance * distance);
+                    limit = distance.next_up().powi(2);
                 }
             }
         }

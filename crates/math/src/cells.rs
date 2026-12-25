@@ -21,6 +21,9 @@ impl Cells {
     pub fn new(boxes: impl IntoIterator<Item = ([i64; 3], [i64; 3])>) -> Self {
         let mut filed: Vec<([i64; 3], u32)> = Vec::new();
         for (item, (low, high)) in boxes.into_iter().enumerate() {
+            if (0..3).any(|axis| low[axis] > high[axis]) {
+                continue;
+            }
             for x in low[0]..=high[0] {
                 for y in low[1]..=high[1] {
                     for z in low[2]..=high[2] {
@@ -109,13 +112,43 @@ impl Cells {
     /// Each of `points`, filed one a cell by [`key`] at `side`, in a cell that `r` of `p` reaches, so some lie further:
     /// its index and how `p` stands off it.
     pub fn around(&self, side: f64, points: &[[f64; 3]], p: [f64; 3], r: f64, mut each: impl FnMut(usize, [f64; 3])) {
-        let (low, high) = (key(p.map(|c| c - r), side), key(p.map(|c| c + r), side));
+        if self.items.is_empty() || r < 0.0 || r.is_nan() || side <= 0.0 || !side.is_finite() {
+            return;
+        }
+        let mut low = key(p.map(|c| c - r), side);
+        let mut high = key(p.map(|c| c + r), side);
+        let mut visit = |i: u32| {
+            let at = points[i as usize];
+            each(i as usize, [p[0] - at[0], p[1] - at[1], p[2] - at[2]]);
+        };
+        if let Some(keys) = &self.keys {
+            // Sparse keys are sorted in query order. Scan occupied cells for very wide boxes.
+            let cells = (0..3).fold(1u128, |n, a| n.saturating_mul(u128::from(low[a].abs_diff(high[a])) + 1));
+            if cells > keys.len() as u128 {
+                let first = keys.partition_point(|k| k < &low);
+                for (j, k) in keys.iter().enumerate().skip(first).take_while(|(_, k)| **k <= high) {
+                    if (1..3).all(|a| (low[a]..=high[a]).contains(&k[a])) {
+                        for &i in &self.items[self.starts[j] as usize..self.starts[j + 1] as usize] {
+                            visit(i);
+                        }
+                    }
+                }
+                return;
+            }
+        } else {
+            for a in 0..3 {
+                low[a] = low[a].max(self.low[a]);
+                high[a] = high[a].min(self.low[a] + (self.across[a] - 1) as i64);
+                if low[a] > high[a] {
+                    return;
+                }
+            }
+        }
         for x in low[0]..=high[0] {
             for y in low[1]..=high[1] {
                 for z in low[2]..=high[2] {
                     for &i in self.at([x, y, z]) {
-                        let at = points[i as usize];
-                        each(i as usize, [p[0] - at[0], p[1] - at[1], p[2] - at[2]]);
+                        visit(i);
                     }
                 }
             }
@@ -126,8 +159,11 @@ impl Cells {
     fn slot(&self, key: [i64; 3]) -> Option<usize> {
         let mut at = 0;
         for a in (0..3).rev() {
-            let along = key[a].checked_sub(self.low[a]).filter(|&d| d >= 0 && (d as usize) < self.across[a])?;
-            at = at * self.across[a] + along as usize;
+            let along = usize::try_from(key[a].checked_sub(self.low[a])?).ok()?;
+            if along >= self.across[a] {
+                return None;
+            }
+            at = at * self.across[a] + along;
         }
         Some(at)
     }

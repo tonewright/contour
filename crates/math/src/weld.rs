@@ -14,8 +14,5 @@ pub fn near_key(p: Vec3) -> Key {
     p.map(|x| (x * 1e5).round() as i64)
 }
 
-#[test]
-fn weld_uses_cells_and_rounds_halfway_away_from_zero() {
-    assert_eq!(near_key([0.0, -0.0, 0.00000499]), [0, 0, 0]);
-    assert_eq!(near_key([0.000005, -0.000005, 1.0]), [1, -1, 100000]);
-}
+#[cfg(test)]
+mod tests;

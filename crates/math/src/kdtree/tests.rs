@@ -16,7 +16,7 @@ fn scattered(n: usize, seed: u64) -> Vec<Vec3> {
 fn brute(points: &[Vec3], p: Vec3, reach: f64, keep: impl Fn(usize) -> bool) -> Option<usize> {
     let d = |i: usize| (0..3).map(|a| (points[i][a] - p[a]).powi(2)).sum::<f64>();
     (0..points.len())
-        .filter(|&i| d(i) <= reach * reach && keep(i))
+        .filter(|&i| d(i).sqrt() <= reach && keep(i))
         .min_by(|&a, &b| d(a).total_cmp(&d(b)).then(a.cmp(&b)))
 }
 

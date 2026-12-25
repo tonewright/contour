@@ -46,19 +46,20 @@ impl Near {
     }
 
     /// The index of the point nearest `p` of those `keep` takes, within `reach` of it, the lowest of those equally
-    /// near; `None` where there are none.
+    /// near. The cutoff compares the computed Euclidean distance with `reach` inclusively.
+    /// A negative or NaN radius matches nothing.
     pub fn nearest_where(&self, p: Vec3, reach: f64, keep: impl Fn(usize) -> bool) -> Option<usize> {
-        if self.nodes.is_empty() {
+        if self.nodes.is_empty() || reach < 0.0 || reach.is_nan() {
             return None;
         }
-        let reach = if reach == f64::MAX { f64::MAX } else { reach * reach };
+        let limit = reach.next_up().powi(2);
         let mut best: Option<(f64, usize)> = None;
         let mut stack = [(0, 0.0); DEEPEST];
         let mut held = 1;
         while held > 0 {
             held -= 1;
             let (at, gap) = stack[held];
-            if gap > reach || best.is_some_and(|(b, _)| gap > b) {
+            if gap > limit || best.is_some_and(|(b, _)| gap > b) {
                 continue;
             }
             let node = self.nodes[at as usize];
@@ -67,7 +68,7 @@ impl Near {
                     let i = i as usize;
                     let d = (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2);
                     let better = best.is_none_or(|(b, j)| d < b || (d == b && i < j));
-                    if d <= reach && better && keep(i) {
+                    if d <= limit && better && d.sqrt() <= reach && keep(i) {
                         best = Some((d, i));
                     }
                 }

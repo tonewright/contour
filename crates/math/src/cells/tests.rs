@@ -44,3 +44,23 @@ fn within_finds_every_point_inside_the_radius_however_many_cells_it_spans() {
         assert_eq!(found.iter().map(|f| f.0).collect::<Vec<_>>(), all, "{r}");
     }
 }
+
+#[test]
+fn wide_queries_keep_cell_and_insertion_order_on_dense_and_sparse_grids() {
+    for far in [2., 1e12] {
+        let points = [[far, 0., 0.], [0., 0., 0.], [0.2, 0., 0.], [-1., 0., 0.], [0., 4., 0.]];
+        let cells = Cells::points(points.map(|p| key(p, 1.)));
+        let query = |side, r| {
+            let mut ids = Vec::new();
+            cells.around(side, &points, [0.; 3], r, |i, _| ids.push(i));
+            ids
+        };
+        assert_eq!(query(1., f64::INFINITY), [3, 1, 2, 4, 0]);
+        assert_eq!(query(1., 1.), [3, 1, 2]);
+        assert_eq!(query(1., 0.), [1, 2]);
+        assert!(query(0., 2.).is_empty());
+        assert!(query(1., -0.1).is_empty());
+    }
+    let empty = Cells::new([([i64::MIN, 2, 0], [i64::MAX, 0, 1])]);
+    assert_eq!(empty.all().count(), 0);
+}
