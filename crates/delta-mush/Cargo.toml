@@ -1,0 +1,16 @@
+[package]
+name = "contour-delta-mush"
+description = "Volume recovery for deformed surfaces using delta mush"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+contour-math.workspace = true
+contour-sparse.workspace = true
+
+[dev-dependencies]
+contour-falloff.workspace = true

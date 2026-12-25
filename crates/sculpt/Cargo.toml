@@ -1,0 +1,16 @@
+[package]
+name = "contour-sculpt"
+description = "Brush reach, deformation and pose-space editing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+contour-falloff.workspace = true
+contour-math.workspace = true
+rayon.workspace = true
+contour-skin.workspace = true
+contour-sparse.workspace = true

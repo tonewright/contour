@@ -1,0 +1,31 @@
+# Source history
+
+The initial extraction imports a snapshot from
+[tonewright/overtone at c06f30c32b35530fa82322230571513e02091671](https://github.com/tonewright/overtone/tree/c06f30c32b35530fa82322230571513e02091671/crates/formats).
+The original files and their history remain there. Paths below are relative to `crates/formats/`.
+
+| Source | Destination |
+| --- | --- |
+| `linear/src` | `crates/math/src` |
+| `mesh/src/influence.rs`, `mesh/src/influence/tests.rs`, `mesh/src/pose.rs` | `crates/skin/src` under a new crate root |
+| `mesh-weights/src` | `crates/weights/src` with the grid key moved to `crates/math/src/weld.rs` |
+| `mesh-sculpt/src` | `crates/sculpt/src` |
+| `delta-mush/src` | `crates/delta-mush/src` |
+| `sparse-cholesky/src` | `crates/sparse/src` |
+| `falloff/src` | `crates/falloff/src` |
+
+Copyright 2026 stringwright. Source notices are retained. The [license text](../LICENSE) comes from
+the same revision. The workspace uses `GPL-3.0-or-later`. Dependencies retain their own licenses.
+
+## Changes during extraction
+
+- Renamed Rust imports and packages, separated influence and pose operations from mesh decoding,
+  formatted the sources and replaced references to host manuals with local documentation.
+- Shared the weld key between weight transfer and delta mush. The weights module re-exports the key.
+- Replaced Tacet's `FxMap` with standard `HashMap`. This changes the map type exposed by `Shape::of`.
+  Callers that name the type explicitly need an update. Lookup performance has yet to be compared.
+- Used disjoint rows for the Jacobi rotation and direct array conversions on scalar targets.
+  Added runnable math and skin examples and a test at the weld grid boundary.
+
+For later imports, record the upstream revision, source paths, authors, license and intentional
+behavior differences. Keep host fixtures and local build outputs out of this repository.
