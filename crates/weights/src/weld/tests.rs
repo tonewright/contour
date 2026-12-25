@@ -144,3 +144,31 @@ fn the_lookup_keeps_the_first_point_number_across_split_vertices() {
     assert_eq!((keys[&near_key(a)], keys[&near_key(b)]), (0, 1));
     assert_eq!(shape.node(1), [1, 0]);
 }
+
+#[test]
+fn the_parallel_pass_and_sequential_mask_give_identical_results() {
+    let shape = welded(&[layer(0., 0.), layer(1., 0.), layer(2., 0.), layer(3., 0.), layer(4., 0.)]);
+    assert_eq!((shape.pieces(), shape.groups().len()), (5, 5));
+    let before: Vec<_> = (0..shape.points()).map(|i| blended([(i % 7, 1.)].into_iter())).collect();
+    let all = smooth(&shape, &before, 3);
+    let mut mask = vec![true; shape.points()];
+    mask[0] = false;
+    let part = smooth_only(&shape, &before, &mask, 3);
+    for &i in shape.node(1) {
+        assert!(all[i].same(&part[i]));
+    }
+    assert!(part[0].same(&before[0]));
+    assert_eq!(shape.members(0), [(0, 0)]);
+    assert_eq!(crate::influence::kept((0..10).map(|i| (i, 1.))), (0..8).map(|i| (i, 0.125)).collect::<Vec<_>>());
+}
+
+#[test]
+fn stale_includes_old_new_and_removed_surfaces() {
+    let old =
+        vec![[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 0.01], [0., 0., 2.01], [10., 0., 0.], [20., 0., 0.]];
+    let piece = Piece { positions: old.clone(), indices: vec![0, 1, 2], ..Piece::default() };
+    let shape = welded(&[piece]);
+    let mut new = old.clone();
+    new[0][2] = 2.;
+    assert_eq!(stale(&shape, &new, &old, &[0], &[[old[5]; 3]], 0.02), [0, 1, 2, 3, 4, 5]);
+}

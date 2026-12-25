@@ -216,3 +216,24 @@ fn a_seam_over_the_part_of_a_piece_it_reaches_answers_as_over_the_whole_and_a_pa
     assert_eq!(around(&piece(21, |_| vec![(2, 1.0)]).weighted(), &[20], 3).map(|part| part.vertices.len()), Some(21));
     assert!(around(&p.weighted(), &[0], 9).is_none());
 }
+
+#[test]
+fn absent_normals_and_an_unlimited_request_still_transfer_weights() {
+    let (positions, corners, weights) = strip(&[0., 1.], 0., |_| vec![(3, 1.)]);
+    let s = Surface::new(&positions, vec![], corners, weights, 1., 0.5);
+    let hit = s.under([0.; 3], UP).unwrap();
+    assert!(!hit.faces);
+    assert_eq!(s.weights_at([0.; 3], usize::MAX).unwrap(), [(3, 1.)]);
+}
+
+#[test]
+fn matching_needs_only_the_weights_in_the_declared_read_set() {
+    let source = surface(&[0., 0.1], |_| vec![(3, 1.)]);
+    let piece = piece(24, |_| vec![(2, 1.)]);
+    let full = piece.weighted();
+    let shape = Shape::of(&[full]).0;
+    let read = read_by(&shape, &[0], 1);
+    let prefix = read.into_iter().max().unwrap() + 1;
+    let partial = Weighted { weights: &full.weights[..prefix], ..full };
+    assert_eq!(matched(&full, &source, &[0], 1, usize::MAX), matched(&partial, &source, &[0], 1, usize::MAX));
+}

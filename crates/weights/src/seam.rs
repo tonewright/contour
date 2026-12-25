@@ -71,7 +71,9 @@ impl Surface {
     }
 
     fn normal_at(&self, point: (usize, [f64; 3])) -> Vec3 {
-        (0..3).fold([0.0; 3], |at, k| add(at, scale(self.normals[self.corners[point.0][k] as usize], point.1[k])))
+        (0..3).fold([0.0; 3], |at, k| {
+            add(at, scale(self.normals.get(self.corners[point.0][k] as usize).copied().unwrap_or_default(), point.1[k]))
+        })
     }
 
     fn faces(&self, normal: Vec3, facing: Vec3) -> bool {
@@ -103,7 +105,7 @@ impl Surface {
 
     /// The weights at `point` of this surface, at most `limit` of them.
     pub fn weights_of(&self, point: &Point, limit: usize) -> Weights {
-        let mut out = Vec::with_capacity(limit);
+        let mut out = Vec::with_capacity(limit.min(crate::influence::INFLUENCES));
         self.weights_there(point, limit, &mut out);
         out
     }
@@ -148,7 +150,7 @@ pub fn read_by(shape: &Shape, selected: &[usize], rings: usize) -> Vec<usize> {
     let mut seen = vec![false; shape.members.len()];
     let from: Vec<usize> =
         selected.iter().map(|&v| shape.node[0][v]).filter(|&n| !std::mem::replace(&mut seen[n], true)).collect();
-    let around = rings_behind(shape, &from, &seen, rings + 1);
+    let around = rings_behind(shape, &from, &seen, rings.saturating_add(1));
     let mut out: Vec<usize> =
         from.iter().chain(&around).flat_map(|&n| shape.members[n].iter().map(|&(_, v)| v)).collect();
     out.sort_unstable();
@@ -169,9 +171,9 @@ pub fn matched(
     let members = |n: usize| shape.members[n].iter().map(|&(_, v)| v);
     let mut chosen = vec![false; shape.members.len()];
     touched.iter().for_each(|&(n, _)| chosen[n] = true);
-    let mut cur: Vec<W> =
-        (0..shape.members.len()).map(|n| blended(piece.weights[shape.members[n][0].1].iter().copied())).collect();
-    let (mut seam, mut left, mut found) = (Vec::new(), Vec::new(), Vec::with_capacity(limit));
+    let mut cur = vec![W::default(); shape.points()];
+    let (mut seam, mut left, mut found) =
+        (Vec::new(), Vec::new(), Vec::with_capacity(limit.min(crate::influence::INFLUENCES)));
     for (n, point) in touched {
         match point {
             Some(point) => surface.weights_there(point, limit, &mut found),
@@ -188,10 +190,16 @@ pub fn matched(
     let band = rings_behind(shape, &seam, &chosen, rings);
     let mut fixed = vec![true; cur.len()];
     band.iter().for_each(|&n| fixed[n] = false);
+    // Only fixed neighbours seed the fill. The caller can leave distant weights unread.
+    for &m in band.iter().flat_map(|&n| &shape.next[n]) {
+        if fixed[m] && cur[m].is_empty() {
+            cur[m] = blended(piece.weights[shape.members[m][0].1].iter().copied());
+        }
+    }
     fill(shape, &mut cur, &fixed, &band);
     let mut vertices = Vec::new();
     for &n in seam.iter().chain(&band) {
-        let mut cut = Vec::with_capacity(limit);
+        let mut cut = Vec::with_capacity(limit.min(crate::influence::INFLUENCES));
         heaviest(cur[n].get().iter().copied(), limit, &mut cut);
         vertices.extend(members(n).map(|v| (v, cut.clone())));
     }
@@ -202,7 +210,9 @@ pub fn matched(
 /// The part of a piece a seam reaches: its vertices, in order, and its triangles' corners by a vertex's place among them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Around {
+    /// Original vertex indices in ascending order.
     pub vertices: Vec<usize>,
+    /// Flat triangle indices into [`Self::vertices`].
     pub indices: Vec<u32>,
 }
 
@@ -220,7 +230,7 @@ pub fn around(piece: &Weighted, selected: &[usize], rings: usize) -> Option<Arou
     let touching = grouped(count, |put| {
         triangles.iter().enumerate().for_each(|(t, corners)| corners.iter().for_each(|&v| put(v as usize, t as u32)))
     });
-    let (reach, mut depth, mut list, mut held) = (rings + 2, vec![usize::MAX; count], Vec::new(), 0);
+    let (reach, mut depth, mut list, mut held) = (rings.checked_add(2)?, vec![usize::MAX; count], Vec::new(), 0);
     for &v in selected {
         let p = point[v] as usize;
         if depth[p] == usize::MAX {
