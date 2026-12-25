@@ -7,6 +7,7 @@ It works on positions, triangles, transforms and weights supplied by the caller.
 use just **contour-math** and **contour-skin**. Each builds with the Rust standard library alone.
 
 The initial extraction is available on `main`. The APIs are pre-release. See the
+[Blender and model library results](docs/INTEROPERABILITY.md) and the
 [migration plan](ROADMAP.md) for what still belongs to each consumer.
 
 ## Start here

@@ -16,6 +16,19 @@ fn only_a_finite_weight_above_zero_counts() {
 }
 
 #[test]
+fn a_small_influence_survives_selection_even_when_it_packs_to_zero() {
+    let tiny = 1.0 / 16384.0;
+    let weights = [(7u16, tiny), (3, 1.0 - tiny)];
+    let mut selected = Vec::new();
+    assert_eq!(heaviest(weights, 8, &mut selected), 0.0);
+    assert_eq!(selected, weights);
+
+    let mut packed = [0; 2];
+    bytes(&selected, &mut packed);
+    assert_eq!(packed, [0, 255]);
+}
+
+#[test]
 fn a_bone_named_twice_is_one_influence_and_the_kept_weigh_one_in_the_order_they_came() {
     assert_eq!(kept(&[(9, 0.25), (3, f64::NAN), (5, 0.5), (9, 0.25), (4, 0.0), (6, -1.0)], 8), [(9, 0.5), (5, 0.5)]);
     assert_eq!(kept(&[(2, 3.0), (1, 1.0)], 8), [(2, 0.75), (1, 0.25)]);
