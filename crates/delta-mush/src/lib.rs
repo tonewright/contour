@@ -16,6 +16,7 @@ use contour_sparse::Cholesky;
 /// How far a mesh is smoothed: about `reach` across, in the mesh's units, measured by its median edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Smoothing {
+    /// Smoothing length in the same units as the positions. Zero disables smoothing.
     pub reach: f64,
 }
 
@@ -84,7 +85,7 @@ impl Surface {
             edges.iter().filter(|e| e.0 < e.1).map(|e| norm(sub(at[e.0 as usize], at[e.1 as usize]))).collect();
         let middle = lengths.len() / 2;
         let edge = if lengths.is_empty() { 0.0 } else { *lengths.select_nth_unstable_by(middle, f64::total_cmp).1 };
-        if edge > 0.0 {
+        if edge > 0.0 && smoothing.reach != 0.0 {
             let t = (smoothing.reach / edge).powi(2);
             let mut lower: Vec<(usize, usize, f64)> =
                 (0..count).map(|p| (p, p, 1.0 + t * surface.neighbours(p).len() as f64)).collect();
@@ -95,6 +96,9 @@ impl Surface {
     }
 
     /// The surface at `rest`, one position a vertex of the mesh, read for delta mush.
+    ///
+    /// # Panics
+    /// Panics if the input length differs from the original vertex count.
     pub fn mush(&self, rest: &[Vec3]) -> Mush<'_> {
         let at = self.welded(rest);
         let smoothed = self.smoothed(&at);
@@ -108,12 +112,30 @@ impl Surface {
 
     /// The surface's unit normal at each vertex of `at`, one position a vertex of the mesh, by its triangles' areas
     /// round its point; zero where it has none.
+    ///
+    /// # Panics
+    /// Panics if the input length differs from the original vertex count.
     pub fn normals(&self, at: &[Vec3]) -> Vec<Vec3> {
-        let normals = self.point_normals(&self.welded(at));
-        self.of.iter().map(|&p| unit(normals[p as usize]).unwrap_or([0.0; 3])).collect()
+        assert_eq!(at.len(), self.of.len(), "expected one position per rest vertex");
+        let mut normals = if self.of.len() == self.starts.len() - 1 {
+            self.point_normals(at)
+        } else {
+            self.point_normals(&self.welded(at))
+        };
+        for normal in &mut normals {
+            *normal = unit(*normal).unwrap_or_default();
+        }
+        if normals.len() == at.len() {
+            normals
+        } else {
+            self.of.iter().map(|&p| normals[p as usize]).collect()
+        }
     }
 
     /// The surface at `rest` read for the slopes of fields across it.
+    ///
+    /// # Panics
+    /// Panics if the input length differs from the original vertex count.
     pub fn slopes(&self, rest: &[Vec3]) -> Slopes<'_> {
         let at = self.welded(rest);
         let normals = self.point_normals(&at);
@@ -135,13 +157,20 @@ impl Surface {
     }
 
     fn welded(&self, positions: &[Vec3]) -> Vec<Vec3> {
+        assert_eq!(positions.len(), self.of.len(), "expected one value per rest vertex");
         let count = self.starts.len() - 1;
+        if count == positions.len() {
+            return positions.to_vec();
+        }
         let (mut sums, mut counts) = (vec![[0.0; 3]; count], vec![0u32; count]);
         for (&v, &p) in positions.iter().zip(&self.of) {
             sums[p as usize] = add(sums[p as usize], v);
             counts[p as usize] += 1;
         }
-        sums.iter().zip(&counts).map(|(&s, &n)| if n > 0 { scale(s, 1.0 / f64::from(n)) } else { s }).collect()
+        for (sum, n) in sums.iter_mut().zip(counts) {
+            *sum = scale(*sum, 1.0 / f64::from(n));
+        }
+        sums
     }
 
     fn neighbours(&self, p: usize) -> &[u32] {
@@ -182,6 +211,9 @@ impl Surface {
 impl Mush<'_> {
     /// The mesh `posed`, one position a vertex, with the volume its skinning lost given back: a vertex no frame can be
     /// read for, by no triangle or a flat neighbourhood, stays where it was posed.
+    ///
+    /// # Panics
+    /// Panics if the input length differs from the original vertex count.
     pub fn posed(&self, posed: &[Vec3]) -> Vec<Vec3> {
         let surface = self.surface;
         let at = surface.welded(posed);
@@ -199,6 +231,9 @@ impl Mush<'_> {
 
 impl<'a> Slopes<'a> {
     /// `field`, one value a vertex of the surface, read for its slopes.
+    ///
+    /// # Panics
+    /// Panics if the input length differs from the original vertex count.
     pub fn of(&self, field: &[Vec3]) -> Slope<'_, 'a> {
         Slope { slopes: self, by: self.surface.welded(field) }
     }

@@ -125,3 +125,20 @@ fn a_field_s_slope_is_read_across_the_surface_with_nothing_along_its_normal_and_
     }
     assert_eq!(slope.at(side * side + 1), [[0.0; 3]; 3]);
 }
+
+#[test]
+fn zero_reach_preserves_the_pose_and_split_normals_are_shared() {
+    let rest = [[0.; 3], [1., 0., 0.], [0., 1., 0.], [0.; 3]];
+    let surface = Surface::new(&rest, &[[0, 1, 2]], Smoothing { reach: 0. });
+    assert_eq!(surface.normals(&rest), [[0., 0., 1.]; 4]);
+    let pose = rest.map(|v| add(v, [0., 0., 2.]));
+    assert_eq!(surface.mush(&rest).posed(&pose), pose);
+    let flat = Surface::new(&rest[..3], &[[0, 1, 2]], Smoothing { reach: 0. });
+    assert_eq!(flat.normals(&rest[..3]), [[0., 0., 1.]; 3]);
+}
+
+#[test]
+#[should_panic(expected = "one value per rest vertex")]
+fn partial_fields_are_rejected_instead_of_truncated() {
+    Surface::new(&[[0.; 3]], &[], SMOOTHING).mush(&[]);
+}

@@ -45,3 +45,28 @@ fn an_offset_made_on_a_posed_frame_lands_there_exactly_once_skinned_from_rest() 
     assert!((0..3).all(|k| (moved[k] - was[k] - by[k]).abs() < 1e-12));
     assert_eq!(unposed(by, &[(0, 0.5), (2, 0.5)], &[[[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]]), None);
 }
+
+#[test]
+fn cached_samples_reset_between_centres_and_preserve_split_vertices() {
+    let (positions, indices) = lips();
+    let mut brush = super::Brush::new(&positions, &indices);
+    assert_eq!(brush.sample(10, 0.), [(2, 1.), (10, 1.)]);
+    assert!(brush.sample(0, -1.).is_empty());
+    assert!(brush.sample(99, 1.).is_empty());
+    assert_eq!(brush.sample(7, f64::INFINITY), [(5, 1.), (6, 1.), (7, 1.), (8, 1.), (9, 1.)]);
+    for c in [0, 1, 10, 3, 8, 2] {
+        let row = if c == 10 { 2 } else { c };
+        let expected: Vec<_> = positions
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| (5..10).contains(i) == (5..10).contains(&row))
+            .map(|(i, p)| (i, contour_falloff::ease((p[0] - positions[c][0]).abs() / 0.05)))
+            .collect();
+        let actual = brush.sample(c, 0.05);
+        assert_eq!(actual.len(), expected.len());
+        for (&(i, w), (j, v)) in actual.iter().zip(expected) {
+            assert_eq!(i, j);
+            assert!((w - v).abs() < 1e-14);
+        }
+    }
+}

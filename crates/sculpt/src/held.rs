@@ -16,12 +16,17 @@ const SMOOTHED: usize = 10;
 /// How a shape is held: how many rounds of turning each neighbourhood and solving for every position it takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hold {
+    /// Number of local rotation and global solve iterations.
     pub rounds: usize,
 }
 
 fn typical(mut spread: Vec<f64>) -> f64 {
-    spread.sort_by(f64::total_cmp);
-    spread.get(spread.len() / 2).copied().unwrap_or(1.0)
+    let mid = spread.len() / 2;
+    if spread.is_empty() {
+        1.0
+    } else {
+        *spread.select_nth_unstable_by(mid, f64::total_cmp).1
+    }
 }
 
 /// Positions that keep the shape `rest` gives each vertex's triangles, every edge of them, each vertex's cell turned as

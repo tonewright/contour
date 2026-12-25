@@ -87,6 +87,9 @@ impl Cholesky {
 
     /// `x` with `A·x = b` for each of the three columns of `b`, as a point's coordinates are, `b` a row for each of the
     /// matrix's `n`.
+    ///
+    /// # Panics
+    /// Panics unless `b` has one row for each row in the factored matrix.
     pub fn solve(&self, b: &[Row]) -> Vec<Row> {
         assert_eq!(b.len(), self.order.len(), "a row of the right-hand side for each of the matrix's");
         self.solved(b)
