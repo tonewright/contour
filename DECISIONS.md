@@ -24,3 +24,15 @@ Use the same pinned Tacet `fx-hash` revision as Overtone for weights and sculpt.
 the map type that Overtone stores for incremental transfers. Assign identifiers during traversal. A hash table's iteration order
 must never determine output. Keep Rayon confined to weights and sculpt. Verify dependency changes
 with `cargo tree -p contour-skin` and `cargo tree -p contour-math`.
+
+## 5. Prepare a brush only for a fixed surface
+
+A brush caches point identity and distances. Changing positions can alter either.
+The caller rebuilds explicitly after geometry changes. Each query borrows the result buffer
+until the next mutable operation. See [performance guidance](docs/PERFORMANCE.md).
+
+## 6. Check geometry at the input boundary
+
+Offer [structural validation](docs/VALIDATION.md) as an allocation-free operation so a caller
+can check a triangle list once before several numeric passes. Keep source format rules and
+application budgets in the adapter. Use inclusive computed Euclidean distance for search cutoffs.

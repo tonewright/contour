@@ -9,15 +9,38 @@ to check grid rounding. Compare the old and new results for affected consumers w
 
 ## Verification
 
-Run the following from the root. Set `RUSTDOCFLAGS` to `-D warnings` for the documentation build.
-In PowerShell use `$env:RUSTDOCFLAGS = "-D warnings"`. In Bash use `export RUSTDOCFLAGS="-D warnings"`.
+Run the following from the root. Set `RUSTDOCFLAGS` to `-D warnings -D missing_docs` for the
+documentation build. In PowerShell use `$env:RUSTDOCFLAGS = "-D warnings -D missing_docs"`.
+In Bash use `export RUSTDOCFLAGS="-D warnings -D missing_docs"`.
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
+cargo run --locked -p contour-weights --example transfer
+python tools/check.py
 ```
+
+Use Python 3.10 or later for repository tools. Install `llvm-tools-preview` with
+`rustup component add llvm-tools-preview` and run `python tools/coverage.py` for instrumented
+unit and integration tests. The Linux job checks at least 95% line coverage across library
+source modules and reports missing modules. Dedicated test files are excluded. Open
+`target/coverage/summary.json` or import `target/coverage/lines.lcov` into a coverage viewer.
+Run the tests and doctests above separately.
+
+For numerical or performance changes, also run the following.
+
+```sh
+cargo test --locked --release --workspace
+cargo fmt --manifest-path tools/measure/Cargo.toml -- --check
+cargo clippy --locked --manifest-path tools/measure/Cargo.toml --all-targets -- -D warnings
+python tools/compare.py
+```
+
+See the [benchmark record](docs/BENCHMARKS.md) for prerequisites. Set `CONTOUR_CASES=10000`
+to extend the generated rotation sweep. CI runs that sweep on scheduled and manual builds.
+Each push checks Windows, Linux and macOS. The Linux verification job saves coverage and timing artifacts.
 
 Keep the lockfile in Git. For a dependency change, explain the need and inspect the resulting package
 tree. For an optimization, record the workload, platform, baseline and numerical result. Avoid elapsed

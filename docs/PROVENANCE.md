@@ -31,3 +31,9 @@ the same revision. The workspace uses `GPL-3.0-or-later`. Dependencies retain th
 
 For later imports, record the upstream revision, source paths, authors, license and intentional
 behavior differences. Keep host fixtures and local build outputs out of this repository.
+
+## Repository tooling
+
+[Coverage tooling](../tools/coverage.py) adapts
+[Inlay's LLVM coverage script at 7394634](https://github.com/tonewright/inlay/blob/7394634684218ec67b69f76b6e98eb8561b3eadf/tools/coverage.py)
+under GPL-3.0-or-later. It measures the seven Contour packages and checks for missing modules.

@@ -29,6 +29,10 @@ Use the smallest synthetic case that exposes the behavior. For geometry, conside
 a split seam or a singular transform. For weights, consider repeated bones and ties at the cutoff.
 Use exact comparisons for identifiers and packed bytes. Justify tolerances for floating-point checks.
 
+Use [the performance guide](docs/PERFORMANCE.md) when changing hot loops. Preserve the small-input
+case in the benchmark. Keep the [input contract](docs/VALIDATION.md) in sync with error behavior.
+For new public code, add coverage of real call paths.
+
 Run the applicable [verification commands](CONTRIBUTING.md#verification). Compare affected consumer
 outputs when that workspace is available. Report what actually ran, skipped checks and remaining risks.
 Distinguish a local compatibility test from a production migration. Keep changes to other repositories,

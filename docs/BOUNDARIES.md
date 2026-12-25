@@ -1,6 +1,7 @@
 # Geometry contracts
 
-Contour computes geometry in memory. Callers validate input and decide how to represent the result.
+Contour computes geometry in memory. Callers [validate input](VALIDATION.md) and decide how to
+represent the result. See the [usage examples](WORKFLOWS.md) for common adapter tasks.
 
 | Owner | Responsibility |
 | --- | --- |

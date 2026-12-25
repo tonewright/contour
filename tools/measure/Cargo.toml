@@ -1,0 +1,20 @@
+[workspace]
+
+[package]
+name = "contour-measure"
+edition = "2021"
+version = "0.0.0"
+license = "GPL-3.0-or-later"
+publish = false
+default-run = "contour-measure"
+
+[dependencies]
+contour-math = { path = "../../crates/math" }
+contour-weights = { path = "../../crates/weights" }
+contour-skin = { path = "../../crates/skin" }
+contour-sculpt = { path = "../../crates/sculpt" }
+contour-delta-mush = { path = "../../crates/delta-mush" }
+
+[features]
+default = ["reused-brush"]
+reused-brush = []

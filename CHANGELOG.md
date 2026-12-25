@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Geometry review
+
+- Added `contour_math::mesh::validate` with indexed diagnostics and a borrowed triangle view.
+- Added `contour_sculpt::Brush` for repeated strokes. The existing `falloff` function remains available.
+- Repeated triangle corners project onto the remaining segment. Point and triangle searches
+  include the computed boundary. Negative and NaN radii match nothing.
+- Infinite brush radius stays inside the connected component. Large and sparse grid queries
+  skip empty space without changing callback order.
+- Seam transfer respects its declared read set and supports missing normals. Large requested
+  limits no longer trigger allocations proportional to that limit.
+- Delta mush rejects mismatched vertex counts and smoothing checks mask length.
+  See [upgrading](docs/VALIDATION.md#upgrading-from-the-initial-extraction).
+- Reduced large influence selection from quadratic to O(n log n), reused quantization work
+  and reduced smoothing setup. See [measured workloads](docs/BENCHMARKS.md).
+- Added the [transfer example](crates/weights/examples/transfer.rs), reproducible benchmarks,
+  coverage reports, package checks and a strict documentation build.
+
+### Initial extraction
+
 - Extracted seven Rust packages for transforms and spatial queries, skinning, weight editing,
   sculpting, falloff, sparse solves and delta mush.
 - Isolated math and skinning from file formats and application dependencies.
