@@ -10,10 +10,10 @@ handles file formats, coordinate conversion and the mapping between vertices and
 
 ## Install
 
-Contour requires Rust 1.95 or later. The seven crates share a Git revision. The API is experimental
-and the first release is pending. Until the repository opens, Cargo needs read access to Contour.
+Contour 0.1.0 requires Rust 1.95 or later. All seven crates are distributed through Git.
+The API is experimental. Use the same revision for every Contour crate in `Cargo.toml`.
 
-Add the crates you need to `Cargo.toml`. This example pins a tested snapshot.
+The example below pins a tested snapshot with the 0.1.0 library code.
 
 ```toml
 [dependencies]
