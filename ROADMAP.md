@@ -1,11 +1,7 @@
 # Roadmap
 
-## First release
-
-- Verify that a separate Cargo project can build the documented examples from the release revision.
-- Run the full test matrix, review the dependency report and record differences from the
-  [benchmark baseline](docs/BENCHMARKS.md).
-- Follow the [release checklist](RELEASING.md) for the version, tag and release notes.
+See [0.1.0](CHANGELOG.md) for the first release and [Releasing Contour](RELEASING.md)
+for the verification process.
 
 ## Candidate API changes
 
