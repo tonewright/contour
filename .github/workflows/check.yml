@@ -37,6 +37,7 @@ jobs:
         run: cargo test --release --locked --workspace
       - run: cargo doc --locked --workspace --no-deps
       - run: cargo run --locked -p contour-weights --example transfer
+      - run: cargo run --locked -p contour-weights --example bounded
       - name: Extended rotation checks
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:

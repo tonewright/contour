@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `contour_weights::bounded` measures caller-selected boundary pairs and smooths
+  arbitrary channel counts across approved links. Existing weld, surface and
+  eight-influence defaults are unchanged. See the [example](crates/weights/examples/bounded.rs).
+
 ## 0.1.0 — 2026-12-26
 
 This is the first Git release. All seven crates require Rust 1.95 or later and use

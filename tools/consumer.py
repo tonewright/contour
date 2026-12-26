@@ -30,7 +30,7 @@ def verify(project):
     for path in [readme, ROOT / "docs/WORKFLOWS.md"]:
         shutil.copyfile(ROOT / "Cargo.lock", project / "Cargo.lock")
         if path != readme:
-            crates.add("sculpt")
+            crates.update({"math", "sculpt"})
         manifest = '[package]\nname = "contour-consumer"\nversion = "0.0.0"\nedition = "2021"\n[workspace]\n[dependencies]\n'
         for name in sorted(crates):
             directory = json.dumps(str(ROOT / "crates" / name))

@@ -19,6 +19,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 cargo run --locked -p contour-weights --example transfer
+cargo run --locked -p contour-weights --example bounded
 python tools/check.py
 python tools/consumer.py
 ```

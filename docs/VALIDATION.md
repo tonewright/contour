@@ -44,6 +44,16 @@ a memory or time budget. Numerical operations assume intermediates fit the chose
 | Delta mush | Keep the original vertex count for positions and fields. Inconsistent lengths panic. The low-level constructor skips invalid and collapsed triangles. |
 | `seam::Surface` | Missing normals cannot establish facing. Weight rows must cover the queried corners before reading weights. |
 
+## Explicit contacts and smoothing
+
+- `bounded::contacts` checks a finite, nonnegative radius, both indices of each pair and
+  finite coordinates for eligible distinct endpoints. Predicates receive valid indices.
+- `bounded::Stencil::new` takes one edit flag per vertex. It rejects invalid indices and
+  seam links between distinct vertices when either is fixed. Self-links have no effect.
+- `smooth` checks positive channel count, exact buffer length and finite strength in
+  `[0, 1]` before any write, even for zero iterations. Supply finite scalar values with
+  finite intermediate sums. The stencil does no per-value validation.
+
 ## Upgrading from the initial extraction
 
 The checked helper is optional. Existing direct calls retain their signatures. A query exactly at

@@ -3,6 +3,7 @@
 
 //! Transfer, fill and smooth skin weights across welded mesh pieces.
 
+pub mod bounded;
 pub mod influence;
 pub mod own;
 pub mod seam;
