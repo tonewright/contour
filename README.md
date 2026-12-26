@@ -13,11 +13,11 @@ handles file formats, coordinate conversion and the mapping between vertices and
 Contour 0.1.0 requires Rust 1.95 or later. All seven crates are distributed through Git.
 The API is experimental. Use the same revision for every Contour crate in `Cargo.toml`.
 
-The example below pins a tested snapshot with the 0.1.0 library code.
+This example pins [Contour 0.1.0](https://github.com/tonewright/contour/releases/tag/v0.1.0).
 
 ```toml
 [dependencies]
-contour-skin = { git = "https://github.com/tonewright/contour", rev = "6707ce8b314c61ce00a352901ce2e93f23624fb7" }
+contour-skin = { git = "https://github.com/tonewright/contour", rev = "bd59b3a6f84f0dcda20d31dd82c4e67c1fcaf96c" }
 ```
 
 ## Keep the two strongest bones
