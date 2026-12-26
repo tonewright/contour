@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Items of three-space filed by the cells of a grid they lie in, each cell a cube of one side, and found again by
-//! cell.
+//! Uniform 3D grid for point and bounding-box queries.
 
-/// Items filed by cell: each in every cell from its lowest to its highest, a cell's items in the order they were given.
+/// A grid of item indices in insertion order within each cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cells {
     low: [i64; 3],
@@ -17,7 +16,7 @@ pub struct Cells {
 const DENSE_PER_FILING: usize = 4;
 
 impl Cells {
-    /// Each item, by its index, filed in every cell from `low` to `high`, both counted.
+    /// Index each input box in every cell between its low and high keys, inclusive.
     pub fn new(boxes: impl IntoIterator<Item = ([i64; 3], [i64; 3])>) -> Self {
         let mut filed: Vec<([i64; 3], u32)> = Vec::new();
         for (item, (low, high)) in boxes.into_iter().enumerate() {
@@ -76,12 +75,12 @@ impl Cells {
         }
     }
 
-    /// Each item, by its index, filed in the one cell `key`.
+    /// Index one point per input key. A cell can contain multiple points.
     pub fn points(keys: impl IntoIterator<Item = [i64; 3]>) -> Self {
         Self::new(keys.into_iter().map(|k| (k, k)))
     }
 
-    /// The items filed in cell `key`, in the order they were given.
+    /// Return the item indices in cell `key` in insertion order.
     #[inline]
     pub fn at(&self, key: [i64; 3]) -> &[u32] {
         let span = match &self.keys {
@@ -91,7 +90,7 @@ impl Cells {
         span.map_or(&[], |span| &self.items[span])
     }
 
-    /// Every cell holding an item, with its items.
+    /// Iterate over the item lists of nonempty cells.
     pub fn all(&self) -> impl Iterator<Item = &[u32]> + '_ {
         let spans = self.starts.len().saturating_sub(1);
         (0..spans)
@@ -99,7 +98,8 @@ impl Cells {
             .filter(|items| !items.is_empty())
     }
 
-    /// Each of `points`, filed one a cell by [`key`] at `side`, that lies within `r` of `p`: its index and distance.
+    /// Call `each` with the index and distance of each point within radius `r` of `p`.
+    /// Build the grid from the same `points` and cell size `side` using [`key`].
     pub fn within(&self, side: f64, points: &[[f64; 3]], p: [f64; 3], r: f64, mut each: impl FnMut(usize, f64)) {
         self.around(side, points, p, r, |i, off| {
             let d = off.iter().map(|x| x * x).sum::<f64>().sqrt();
@@ -109,8 +109,8 @@ impl Cells {
         });
     }
 
-    /// Each of `points`, filed one a cell by [`key`] at `side`, in a cell that `r` of `p` reaches, so some lie further:
-    /// its index and how `p` stands off it.
+    /// Visit candidates in the cells intersecting the query cube, passing the index and
+    /// `p - points[i]`. Use [`Self::within`] to exclude points outside the sphere.
     pub fn around(&self, side: f64, points: &[[f64; 3]], p: [f64; 3], r: f64, mut each: impl FnMut(usize, [f64; 3])) {
         if self.items.is_empty() || r < 0.0 || r.is_nan() || side <= 0.0 || !side.is_finite() {
             return;
@@ -119,7 +119,7 @@ impl Cells {
         let mut high = key(p.map(|c| c + r), side);
         let mut visit = |i: u32| {
             let at = points[i as usize];
-            each(i as usize, [p[0] - at[0], p[1] - at[1], p[2] - at[2]]);
+            each(i as usize, crate::sub(p, at));
         };
         if let Some(keys) = &self.keys {
             // Sparse keys are sorted in query order. Scan occupied cells for very wide boxes.
@@ -175,13 +175,12 @@ pub fn key(p: [f64; 3], side: f64) -> [i64; 3] {
     p.map(|c| (c / side).floor() as i64)
 }
 
-/// [`key`] in `f32`, as positions stored so are measured.
+/// Single-precision version of [`key`].
 pub fn key_single(p: [f32; 3], side: f32) -> [i64; 3] {
     p.map(|c| (c / side).floor() as i64)
 }
 
-/// The offsets of the cells `ring` steps from a cell, its own the one at ring 0: the shell of a cube, by x, then y, then
-/// z.
+/// Iterate over offsets on a cubic shell in x, y, z order. Ring zero contains just the origin.
 pub fn ring(ring: i64) -> impl Iterator<Item = [i64; 3]> {
     let all = move || -ring..ring + 1;
     let ends = move |inside: bool| -> Vec<i64> {

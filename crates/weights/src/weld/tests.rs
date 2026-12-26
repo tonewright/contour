@@ -172,3 +172,29 @@ fn stale_includes_old_new_and_removed_surfaces() {
     new[0][2] = 2.;
     assert_eq!(stale(&shape, &new, &old, &[0], &[[old[5]; 3]], 0.02), [0, 1, 2, 3, 4, 5]);
 }
+
+#[test]
+fn smoothing_all_points_matches_a_full_mask_for_small_and_parallel_passes() {
+    for count in [0, 1, 5] {
+        let layers: Vec<_> = (0..count).map(|i| layer(i as f64, 0.)).collect();
+        let shape = welded(&layers);
+        let input: Vec<_> = (0..shape.points()).map(|i| blended([(i % 5, 1.)].into_iter())).collect();
+        for passes in [0, 1, 3] {
+            let full = smooth(&shape, &input, passes);
+            let masked = smooth_only(&shape, &input, &vec![true; input.len()], passes);
+            assert_eq!(full.len(), input.len());
+            assert_eq!(masked.len(), input.len());
+            assert!(full.iter().zip(&masked).all(|(a, b)| a.same(b)));
+            let mut reference = input.clone();
+            for _ in 0..passes {
+                reference = (0..input.len())
+                    .map(|n| {
+                        let points = shape.next[n].iter().copied().chain([n, n]);
+                        blended(points.flat_map(|m| reference[m].get().iter().copied()))
+                    })
+                    .collect();
+            }
+            assert!(full.iter().zip(&reference).all(|(a, b)| a.same(b)));
+        }
+    }
+}

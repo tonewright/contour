@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The nearest of many points, by a k-d tree.
+//! Nearest-neighbour queries over points and groups of points.
 
 use crate::Vec3;
 
-/// Points filed in a k-d tree.
+/// A k-d tree for nearest-point queries.
 pub struct Near {
     filed: Vec<(Vec3, u32)>,
     nodes: Vec<Node>,
@@ -30,7 +30,7 @@ struct Node {
 }
 
 impl Near {
-    /// `points` filed for the nearest of them to be found.
+    /// Build a k-d tree preserving the original point indices.
     pub fn new(points: Vec<Vec3>) -> Near {
         let mut filed: Vec<(Vec3, u32)> = points.into_iter().zip(0..).collect();
         let mut nodes = Vec::with_capacity(2 * filed.len() / LEAF + 1);
@@ -40,14 +40,13 @@ impl Near {
         Near { filed, nodes }
     }
 
-    /// The index of the point nearest `p`; `None` where there are none.
+    /// Return the closest point index, or `None` for an empty tree.
     pub fn nearest(&self, p: Vec3) -> Option<usize> {
         self.nearest_where(p, f64::MAX, |_| true)
     }
 
-    /// The index of the point nearest `p` of those `keep` takes, within `reach` of it, the lowest of those equally
-    /// near. The cutoff compares the computed Euclidean distance with `reach` inclusively.
-    /// A negative or NaN radius matches nothing.
+    /// Find the nearest point accepted by `keep` within the inclusive distance `reach`.
+    /// Ties favour the lowest index. A negative or NaN radius matches nothing.
     pub fn nearest_where(&self, p: Vec3, reach: f64, keep: impl Fn(usize) -> bool) -> Option<usize> {
         if self.nodes.is_empty() || reach < 0.0 || reach.is_nan() {
             return None;
@@ -83,21 +82,21 @@ impl Near {
     }
 }
 
-/// Points filed in a k-d tree by the group each lies in, as several meshes' vertices are.
+/// A k-d tree that retains group and point indices.
 pub struct Groups {
     near: Near,
     owners: Vec<(usize, usize)>,
 }
 
 impl Groups {
-    /// The points of each of `groups` filed together.
+    /// Build one tree over all groups.
     pub fn new<'a>(groups: impl IntoIterator<Item = &'a [Vec3]> + Clone) -> Groups {
         let owners =
             groups.clone().into_iter().enumerate().flat_map(|(k, g)| (0..g.len()).map(move |v| (k, v))).collect();
         Groups { near: Near::new(groups.into_iter().flat_map(|g| g.iter().copied()).collect()), owners }
     }
 
-    /// The group and index of the point nearest `p`, the first of any equally near; `None` where there are none.
+    /// Return the group and point indices of the nearest point. Input order breaks ties. Empty input returns `None`.
     pub fn nearest(&self, p: Vec3) -> Option<(usize, usize)> {
         self.near.nearest(p).map(|i| self.owners[i])
     }

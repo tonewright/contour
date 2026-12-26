@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A mesh's pieces welded by position into one surface, and the weights carried over it: filled from the points that
-//! hold them, smoothed, taken from a surface a piece touches or lies on, and cut to the bones a vertex keeps.
+//! Transfer, fill and smooth skin weights across welded mesh pieces.
 
 pub mod influence;
 pub mod own;
@@ -14,16 +13,16 @@ use contour_math::Vec3;
 /// A vertex's bones and their weights.
 pub type Weights = Vec<(usize, f64)>;
 
-/// A piece as the passes read it: its vertices' positions, normals and weights, and its triangles' corners.
+/// Borrowed mesh data. Positions, normals and weight rows use the same vertex indices.
 #[derive(Clone, Copy)]
 pub struct Weighted<'a> {
-    /// Where each vertex stands.
+    /// Vertex positions in a shared coordinate system.
     pub positions: &'a [Vec3],
-    /// Unit, or zero; shorter than `positions` where the piece has none.
+    /// Unit normals or zeros. Missing trailing normals count as zero.
     pub normals: &'a [Vec3],
-    /// Three a triangle, by vertex.
+    /// Three vertex indices per triangle.
     pub indices: &'a [u32],
-    /// Each vertex's bones and weights; empty for a vertex with none.
+    /// Bone IDs and weights per vertex. An empty row means unweighted.
     pub weights: &'a [Weights],
 }
 

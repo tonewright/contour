@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Delta mush (Mancewicz, Derksen, Rijpkema and Wilson, *Delta Mush*, 2014): a posed mesh smoothed over its surface,
-//! and each vertex's offset from its smoothed rest, carried in the smoothed surface's frame, laid back on it, which
-//! gives back the volume blended skinning loses where a joint bends. The smoothing is implicit, one solve of
-//! `(I + t·L)·s = p` over the mesh's graph Laplacian `L`, factored once a surface. Vertices at one point, as a seam
-//! splits them, are smoothed as one. Nothing here knows about bones.
+//! Restore local surface detail after skinning with delta mush (Mancewicz et al., 2014).
+//! Smooth the welded mesh by solving `(I + t·L)·s = p` for its graph Laplacian `L`.
+//! Factor the system once, then apply rest offsets in the smoothed frame of each pose.
 
 use std::collections::HashMap;
 
@@ -13,15 +11,14 @@ use contour_math::weld::near_key;
 use contour_math::{add, cross, dot, inverse, mat_mul, norm, scale, sub, unit, Mat3, Vec3};
 use contour_sparse::Cholesky;
 
-/// How far a mesh is smoothed: about `reach` across, in the mesh's units, measured by its median edge.
+/// Smoothing parameters relative to the median edge length.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Smoothing {
     /// Smoothing length in the same units as the positions. Zero disables smoothing.
     pub reach: f64,
 }
 
-/// A mesh's surface read for delta mush: its points welded, their neighbours over its triangles, and its smoothing
-/// factored.
+/// Welded topology and reusable smoothing factorization.
 pub struct Surface {
     of: Vec<u32>,
     starts: Vec<u32>,
@@ -30,7 +27,7 @@ pub struct Surface {
     smoothing: Option<Cholesky>,
 }
 
-/// A rest of a [`Surface`]: each point's offset from its smoothed rest in that surface's frame.
+/// Rest offsets in the local frames of a smoothed [`Surface`].
 pub struct Mush<'a> {
     surface: &'a Surface,
     towards: Vec<Option<u32>>,
@@ -39,21 +36,21 @@ pub struct Mush<'a> {
 
 type Frame = [Vec3; 3];
 
-/// A [`Surface`] at a rest, read for the slopes of fields across it.
+/// Rest geometry for estimating spatial derivatives of vertex fields.
 pub struct Slopes<'a> {
     surface: &'a Surface,
     at: Vec<Vec3>,
     inverses: Vec<Option<Mat3>>,
 }
 
-/// A field across a [`Slopes`]' surface, one value a vertex, read for its slope at a vertex.
+/// A vector field sampled at the vertices of a surface.
 pub struct Slope<'s, 'a> {
     slopes: &'s Slopes<'a>,
     by: Vec<Vec3>,
 }
 
 impl Surface {
-    /// The surface of a mesh at `rest`, `triangles` indexing it, smoothed by `smoothing`.
+    /// Build a surface at rest. Skip triangles with invalid indices or coincident welded corners.
     pub fn new(rest: &[Vec3], triangles: &[[u32; 3]], smoothing: Smoothing) -> Surface {
         let mut points: HashMap<contour_math::weld::Key, u32> = HashMap::with_capacity(rest.len());
         let of: Vec<u32> = rest
@@ -95,7 +92,7 @@ impl Surface {
         surface
     }
 
-    /// The surface at `rest`, one position a vertex of the mesh, read for delta mush.
+    /// Compute rest offsets for subsequent poses.
     ///
     /// # Panics
     /// Panics if the input length differs from the original vertex count.
@@ -110,8 +107,8 @@ impl Surface {
         Mush { surface: self, towards, offsets }
     }
 
-    /// The surface's unit normal at each vertex of `at`, one position a vertex of the mesh, by its triangles' areas
-    /// round its point; zero where it has none.
+    /// Compute area-weighted unit normals at welded points and return one per vertex.
+    /// A zero area sum gives a zero vector.
     ///
     /// # Panics
     /// Panics if the input length differs from the original vertex count.
@@ -132,7 +129,7 @@ impl Surface {
         }
     }
 
-    /// The surface at `rest` read for the slopes of fields across it.
+    /// Prepare the rest surface for derivative estimates.
     ///
     /// # Panics
     /// Panics if the input length differs from the original vertex count.
@@ -209,8 +206,8 @@ impl Surface {
 }
 
 impl Mush<'_> {
-    /// The mesh `posed`, one position a vertex, with the volume its skinning lost given back: a vertex no frame can be
-    /// read for, by no triangle or a flat neighbourhood, stays where it was posed.
+    /// Restore detail to the posed positions. Vertices without a usable local frame
+    /// keep their input positions.
     ///
     /// # Panics
     /// Panics if the input length differs from the original vertex count.
@@ -230,7 +227,7 @@ impl Mush<'_> {
 }
 
 impl<'a> Slopes<'a> {
-    /// `field`, one value a vertex of the surface, read for its slopes.
+    /// Prepare a vector field with one value per vertex.
     ///
     /// # Panics
     /// Panics if the input length differs from the original vertex count.
@@ -240,8 +237,8 @@ impl<'a> Slopes<'a> {
 }
 
 impl Slope<'_, '_> {
-    /// The field's Jacobian at `vertex` across the surface, by least squares over its point's neighbours, with nothing
-    /// along its normal; where they span no plane, the mean of its neighbours' that do, else zero.
+    /// Estimate the field Jacobian by least squares in the tangent plane at `vertex`.
+    /// If the neighbours span no plane, average usable neighbouring estimates or return zero.
     pub fn at(&self, vertex: usize) -> Mat3 {
         let surface = self.slopes.surface;
         let Some(&p) = surface.of.get(vertex) else { return [[0.0; 3]; 3] };

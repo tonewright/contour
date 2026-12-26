@@ -1,19 +1,21 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A vertex's influences, one rule for every reader and writer: a bone named twice is one influence, the heaviest
-//! are kept with ties to the lower bone, the kept weigh one together, and as bytes they sum to exactly 255.
+//! Select and quantize bone weights. Each bone appears once in the result.
 
-/// Whether a weight moves its vertex at all: finite and above zero. Any other is no influence.
+/// Return true for finite, positive weights.
 pub fn counts(w: f64) -> bool {
     w.is_finite() && w > 0.0
 }
 
-/// `pairs` as at most `keep` influences into `out`: each bone's counted weights summed, the lightest dropped while
-/// more than `keep` remain (of two alike, the higher bone), and the rest divided by their sum, in the order each
-/// bone first came. Returns the fraction discarded. Empty input and a zero limit return zero
-/// and clear `out`. Keep the sum of input weights finite. The small path reuses `out`, while
-/// lists with at least 32 distinct bones use O(n) scratch and O(n log n) time.
+const SORT_THRESHOLD: usize = 32;
+
+/// Merge duplicate bones, retain the `keep` largest weights and normalize them into `out`.
+/// Lower bone IDs win ties at the cutoff. Survivors retain first encounter order.
+///
+/// Returns the fraction of total weight discarded. With no valid weights or a zero limit,
+/// clears `out` and returns zero. The sum of valid weights must be finite.
+/// Below 32 distinct bones this reuses `out`. Larger inputs need O(n) scratch and O(n log n) time.
 pub fn heaviest<B: Copy + Ord>(pairs: impl IntoIterator<Item = (B, f64)>, keep: usize, out: &mut Vec<(B, f64)>) -> f64 {
     out.clear();
     let mut valid = pairs.into_iter().filter(|&(_, w)| counts(w));
@@ -22,13 +24,13 @@ pub fn heaviest<B: Copy + Ord>(pairs: impl IntoIterator<Item = (B, f64)>, keep: 
             Some((_, sum)) => *sum += w,
             None => {
                 out.push((b, w));
-                if out.len() == 32 {
+                if out.len() == SORT_THRESHOLD {
                     break;
                 }
             }
         }
     }
-    let dropped = if out.len() == 32 { many(out, valid, keep) } else { trim(out, keep) };
+    let dropped = if out.len() == SORT_THRESHOLD { many(out, valid, keep) } else { trim(out, keep) };
     let sum: f64 = out.iter().map(|x| x.1).sum();
     if !counts(sum) {
         out.clear();
@@ -73,13 +75,13 @@ fn many<B: Copy + Ord>(out: &mut Vec<(B, f64)>, rest: impl Iterator<Item = (B, f
     loss
 }
 
-/// Whether a share [`heaviest`] dropped moves a vertex: half a byte of weight, below which it rounds to nothing.
+/// Return true if the discarded fraction rounds to at least one byte unit out of 255.
 pub fn felt(share: f64) -> bool {
     share * 255.0 >= 0.5
 }
 
-/// `kept`'s weights as bytes into `out`, each its share of 255 by [`shares`], taken at 2^-40 of their sum. All zero
-/// where nothing counts. Bytes beyond the input length remain untouched.
+/// Quantize the positive finite weights to a total of 255 using [`shares`] with 40 fractional bits.
+/// If the sum is zero or nonfinite, write zeros. Leave bytes beyond `kept.len()` untouched.
 ///
 /// # Panics
 /// Panics if `out` is shorter than `kept`.
@@ -101,9 +103,9 @@ pub fn bytes<B>(kept: &[(B, f64)], out: &mut [u8]) {
     }
 }
 
-/// `parts` as bytes into `out`, each its exact share of 255: rounded to the nearest, a half up, then the sum brought
-/// to 255 a unit at a time on the share rounding moved furthest the other way, of two alike the earlier. All zero
-/// where the parts are.
+/// Distribute 255 byte units in proportion to integer weights. Round halves up, then
+/// correct the largest rounding errors first. Earlier entries win ties.
+/// Write zeros if all weights are zero.
 ///
 /// # Panics
 /// Panics if `out` is shorter than `parts`.

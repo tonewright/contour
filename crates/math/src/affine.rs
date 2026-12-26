@@ -3,7 +3,7 @@
 
 use crate::{add, inverse, mat_mul, mat_vec, scale, sub, to_matrix, Mat3, Quat, Vec3, IDENTITY3};
 
-/// `x ↦ m·x + t`: what one bone's palette entry does to a vertex in the bind pose.
+/// Affine transform `x ↦ m·x + t`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine {
     /// Linear part, stored by row.
@@ -39,7 +39,7 @@ impl Affine {
         Affine { m: mat_mul(&self.m, &other.m), t: self.apply(other.t) }
     }
 
-    /// A bone's pose as a skeleton states one: a scale along its own axes, then a turn, then a move by `to`.
+    /// Apply local scale, rotate, then translate by `to`.
     pub fn posed(turn: Quat, to: Vec3, scale: Vec3) -> Affine {
         let m = to_matrix(turn);
         Affine { m: [0, 1, 2].map(|i| [m[i][0] * scale[0], m[i][1] * scale[1], m[i][2] * scale[2]]), t: to }
@@ -50,13 +50,13 @@ impl Affine {
         Affine { m, t: sub(to, mat_vec(&m, pivot)) }
     }
 
-    /// An even scale by `factor` that leaves `about` where it is.
+    /// Scale uniformly by `factor` while keeping `about` fixed.
     pub fn scaled(factor: f64, about: Vec3) -> Affine {
         let m = [[factor, 0.0, 0.0], [0.0, factor, 0.0], [0.0, 0.0, factor]];
         Affine::about(m, about, about)
     }
 
-    /// The transform undoing this one; none for one that flattens space or is not finite.
+    /// Invert this transform. Return `None` if the linear part fails [`crate::inverse`].
     pub fn inverse(&self) -> Option<Affine> {
         let m = inverse(&self.m)?;
         Some(Affine { m, t: scale(mat_vec(&m, self.t), -1.0) })

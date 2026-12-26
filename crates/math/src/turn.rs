@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Turns as unit quaternions, `w, x, y, z` with `w` at least zero where a matrix gives one.
+//! Unit quaternions in scalar-first order. Matrix conversion chooses a nonnegative scalar component.
 
 use crate::{cross, dot, mat_mul, mat_vec, scale, sub, transpose, unit, Mat3, Vec3};
 
-/// A turn: `w, x, y, z`, unit.
+/// Unit quaternion in `[w, x, y, z]` order.
 pub type Quat = [f64; 4];
 
 /// Identity rotation in scalar-first order.
@@ -46,18 +46,17 @@ pub fn to_matrix(q: Quat) -> Mat3 {
     ]
 }
 
-/// The turn of `m`, a turn times a scale along its own axes (a bone's, a node's): its columns made square to the first
-/// in order, a mirror taken as the first column's scale turned negative. Exact for such a matrix and cheap enough for a
-/// frame; [`nearest`](crate::nearest) is the turn nearest any matrix.
+/// Extract a rotation from a matrix with local axis scales. Orthonormalize the columns
+/// in order and assign any reflection to the first scale. For matrices with shear, use [`nearest`].
 pub fn from_matrix(m: &Mat3) -> Quat {
-    let mut columns = [0, 1, 2].map(|c| [m[0][c], m[1][c], m[2][c]]);
+    let mut columns = transpose(m);
     if dot(columns[0], cross(columns[1], columns[2])) < 0.0 {
         columns[0] = scale(columns[0], -1.0);
     }
     let x = unit(columns[0]).unwrap_or([1.0, 0.0, 0.0]);
     let y = unit(sub(columns[1], scale(x, dot(x, columns[1])))).unwrap_or([0.0, 1.0, 0.0]);
     let z = cross(x, y);
-    let r = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]];
+    let r = crate::from_columns(x, y, z);
     let trace = r[0][0] + r[1][1] + r[2][2];
     let q = if trace > 0.0 {
         let s = (trace + 1.0).sqrt() * 2.0;
@@ -80,8 +79,8 @@ pub fn from_matrix(m: &Mat3) -> Quat {
     }
 }
 
-/// The turn nearest `m` in least squares, by its singular vectors: a direction `m` flattens is completed from the others,
-/// and a mirror is undone on its weakest direction, as a turn never mirrors; none where `m` moves nothing.
+/// Find the closest rotation in the least-squares sense. Resolve reflections along the
+/// weakest singular direction. Return `None` if the matrix supplies no usable direction.
 pub fn nearest(m: &Mat3) -> Option<Mat3> {
     let (_, v) = crate::symmetric_eigen(&mat_mul(&transpose(m), m));
     let (v0, v1) = (v[0], v[1]);
@@ -127,7 +126,7 @@ pub fn turning(a: Vec3, b: Vec3) -> Mat3 {
     ]
 }
 
-/// The turn a share `t` of the way from `a` to `b`, the short way round.
+/// Interpolate between unit quaternions along the shorter arc.
 pub fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
     let mut b = b;
     let mut d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
@@ -143,14 +142,14 @@ pub fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
     normalised([0, 1, 2, 3].map(|i| sa * a[i] + sb * b[i]))
 }
 
-/// `q`'s roll about `axis` alone.
+/// Extract the component of `q` that rotates around `axis`.
 pub fn twist(q: Quat, axis: Vec3) -> Quat {
     let Some(a) = unit(axis) else { return NO_TURN };
     let along = scale(a, dot([q[1], q[2], q[3]], a));
     normalised([q[0], along[0], along[1], along[2]])
 }
 
-/// `q` less its roll about `axis`.
+/// Remove the component of `q` that rotates around `axis`.
 pub fn swing(q: Quat, axis: Vec3) -> Quat {
     let Some(a) = unit(axis) else { return q };
     let along = scale(a, dot([q[1], q[2], q[3]], a));
@@ -162,8 +161,8 @@ pub fn swing(q: Quat, axis: Vec3) -> Quat {
     mul(q, conjugate(twist.map(|c| c / n)))
 }
 
-/// The turn that best takes each of `from` onto its pair in `to`, by least squares (Kabsch), with no mirror; none where
-/// the pairs give no direction to turn.
+/// Fit a rotation to paired vectors by least squares (Kabsch). Ignores unpaired
+/// trailing vectors and returns `None` when the pairs provide no usable direction.
 pub fn fitted(from: &[Vec3], to: &[Vec3]) -> Option<Mat3> {
     let mut h = [[0.0; 3]; 3];
     for (a, b) in from.iter().zip(to) {

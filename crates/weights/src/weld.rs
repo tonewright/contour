@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Pieces welded by position into one surface, and the passes weights take over it: the fill from the points that hold
-//! them, the pieces lying on others and the smoothing, each over the whole surface or only where weights changed.
+//! Weld mesh pieces by position, then fill, transfer or smooth weights on the resulting graph.
 
 use std::collections::VecDeque;
 use std::sync::OnceLock;
@@ -17,18 +16,15 @@ use crate::Weighted;
 
 pub use contour_math::weld::{near_key, Key};
 
-/// The triangle a point lies over and where on it, as barycentric shares; `None` where it lies over nothing.
+/// A projected triangle and its barycentric weights, or `None` if the projection failed.
 pub type Lies = Option<([usize; 3], [f64; 3])>;
 
-// Each piece is read through its own object's transform, so a point two of them share, or a piece's twins either side of
-// a key's cell, can fall a hair apart.
 /// Round to 1e-6 input units before welding to reduce differences from separate transforms.
 pub fn placed(points: &[Vec3]) -> Vec<Vec3> {
     points.iter().map(|p| p.map(|x| (x * 1e6).round() / 1e6)).collect()
 }
 
-/// Pieces welded into points: each piece's vertices as points, each point's vertices and neighbours, the triangles
-/// between points, and the groups of points their edges join.
+/// Welded topology with vertex-to-point mappings, adjacency lists and connected components.
 pub struct Shape {
     pub(crate) node: Vec<Vec<usize>>,
     pub(crate) members: Vec<Vec<(usize, usize)>>,
@@ -41,7 +37,7 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// `pieces` welded by [`near_key`], with the point each key names.
+    /// Weld `pieces` using [`near_key`] and return the topology and key-to-point map.
     /// Points are numbered on first encounter. Map iteration order is unspecified.
     pub fn of(pieces: &[Weighted]) -> (Shape, FxMap<Key, usize>) {
         let (mut keys, mut node, mut members): (FxMap<Key, usize>, Vec<_>, Vec<Vec<_>>) = Default::default();
@@ -86,7 +82,7 @@ impl Shape {
         (Shape { node, members, next, tris, touching, groups, group, indices }, keys)
     }
 
-    /// Whether `pieces` have the vertices and triangles this was welded from, wherever they now stand.
+    /// Check vertex counts and triangle indices. Check weld membership separately after moving vertices.
     pub fn fits(&self, pieces: &[Weighted]) -> bool {
         self.node.len() == pieces.len()
             && pieces
@@ -96,13 +92,13 @@ impl Shape {
                 .all(|((p, node), indices)| p.positions.len() == node.len() && p.indices == indices.as_slice())
     }
 
-    /// Where point `n` stands in `pieces`.
+    /// Position of the first vertex mapped to point `n`.
     pub fn at(&self, pieces: &[Weighted], n: usize) -> Vec3 {
         let (k, v) = self.members[n][0];
         pieces[k].positions[v]
     }
 
-    /// Point `n`'s normal in `pieces`, its vertices' summed and made unit; zero where they cancel or have none.
+    /// Unit sum of all normals at point `n`, or zero if the sum vanishes.
     pub fn normal(&self, pieces: &[Weighted], n: usize) -> Vec3 {
         let sum = self.members[n]
             .iter()
@@ -110,42 +106,42 @@ impl Shape {
         unit(sum).unwrap_or([0.0; 3])
     }
 
-    /// How many pieces were welded.
+    /// Number of input mesh pieces.
     pub fn pieces(&self) -> usize {
         self.node.len()
     }
 
-    /// How many points.
+    /// Number of welded points.
     pub fn points(&self) -> usize {
         self.members.len()
     }
 
-    /// The point each vertex of piece `k` is.
+    /// Point ID for each vertex of piece `k`.
     pub fn node(&self, k: usize) -> &[usize] {
         &self.node[k]
     }
 
-    /// The vertices of point `n`, as piece and vertex.
+    /// Pairs of piece and vertex indices at point `n`.
     pub fn members(&self, n: usize) -> &[(usize, usize)] {
         &self.members[n]
     }
 
-    /// The points an edge joins to point `n`.
+    /// Point IDs adjacent to point `n`.
     pub fn next(&self, n: usize) -> &[usize] {
         &self.next[n]
     }
 
-    /// Every triangle, by its points.
+    /// Triangle corners as point IDs.
     pub fn tris(&self) -> &[[usize; 3]] {
         &self.tris
     }
 
-    /// The groups of points their edges join, each by its points.
+    /// Connected components, each listed by point ID.
     pub fn groups(&self) -> &[Vec<usize>] {
         &self.groups
     }
 
-    /// The group point `n` is in.
+    /// Connected component ID of point `n`.
     pub fn group(&self, n: usize) -> usize {
         self.group[n]
     }
@@ -174,13 +170,12 @@ fn joined(next: &[Vec<usize>]) -> Vec<Vec<usize>> {
     out
 }
 
-// A pass hands its points to the pool: 28 µs idle and up to 25 ms a pass where the cores are taken, against some 0.3 µs
-// of work a point, so a fill of fewer points than this stays on its thread.
+// Below this threshold, scheduling a parallel fill can cost more than updating the points.
 const CHUNK: usize = 4096;
 
-// Exact against the whole surface's fill for any `inside` closed under edges between free points: no edge leaves it
-// but to a fixed point, so its seeds reach it in the order a fill of every free point would.
-/// The points `inside` given the weights of the `fixed` points beside them, spread outward and then evened 50 times.
+/// Propagate weights from fixed neighbours into `inside`, then smooth for 50 iterations.
+/// For the same result as a full fill, include every free point reachable from `inside`
+/// without crossing a fixed point.
 pub fn fill(shape: &Shape, cur: &mut [W], fixed: &[bool], inside: &[usize]) {
     if inside.is_empty() {
         return;
@@ -217,8 +212,8 @@ pub fn fill(shape: &Shape, cur: &mut [W], fixed: &[bool], inside: &[usize]) {
     }
 }
 
-/// The points whose weights a move may have changed: those `moved`, and those within `reach` of a triangle touching one,
-/// where it stood or stands, or of a triangle `gone`.
+/// Return moved points and points within `reach` of an affected triangle.
+/// /// Check both the old and new triangle positions and any removed triangles in `gone`.
 pub fn stale(shape: &Shape, at: &[Vec3], was: &[Vec3], moved: &[usize], gone: &[[Vec3; 3]], reach: f64) -> Vec<usize> {
     let mut seen = vec![false; shape.tris.len()];
     let mut corners: Vec<[Vec3; 3]> = gone.to_vec();
@@ -236,12 +231,17 @@ pub fn stale(shape: &Shape, at: &[Vec3], was: &[Vec3], moved: &[usize], gone: &[
     for &n in moved {
         mark[n] = true;
     }
-    let close: Vec<bool> = at.par_iter().map(|&p| tree.nearest(p, reach, |_, _| true).is_some()).collect();
-    (0..at.len()).filter(|&n| mark[n] || close[n]).collect()
+    mark.par_iter_mut().zip(at).for_each(|(marked, &p)| {
+        if !*marked {
+            *marked = tree.nearest(p, reach, |_, _| true).is_some();
+        }
+    });
+    (0..at.len()).filter(|&n| mark[n]).collect()
 }
 
-/// What each of `nodes` lies over within `reach`: the nearest triangle of another group it stands outside of, its normal
-/// turned no more than `facing`, a cosine, from the point's; `None` for a `loose` point.
+/// Project each non-loose point onto the nearest qualifying triangle of another component.
+/// The point must lie on the positive side of the triangle's interpolated normal, within
+/// `reach`. The normal dot product must be at least `facing`. Results follow `nodes` order.
 pub fn under(
     shape: &Shape,
     at: &[Vec3],
@@ -278,8 +278,10 @@ pub fn under(
                     .get_or_init(|| Triangles::new(whole[g].iter().map(|&t| shape.tris[t].map(|m| at[m])).collect()));
                 let lies = |i: usize, bary: [f64; 3]| {
                     let tri = shape.tris[whole[g][i]];
-                    let q = (0..3).fold([0.0; 3], |acc, k| add(acc, scale(at[tri[k]], bary[k])));
-                    let normal_there = (0..3).fold([0.0; 3], |acc, k| add(acc, scale(normal[tri[k]], bary[k])));
+                    let interpolate =
+                        |values: &[Vec3]| (0..3).fold([0.0; 3], |acc, k| add(acc, scale(values[tri[k]], bary[k])));
+                    let q = interpolate(at);
+                    let normal_there = interpolate(normal);
                     dot(sub(p, q), normal_there) > 0.0
                         && unit(normal_there).is_some_and(|u| dot(u, normal[n]) >= facing)
                 };
@@ -295,8 +297,8 @@ pub fn under(
         .collect()
 }
 
-/// Each point lying over another group given the weights `lying` holds where it lies, where its group lies over that
-/// one more than that one over it; every other point keeps its own.
+/// Interpolate weights from component B onto A when more points project from A to B
+/// than from B to A. Ties and failed projections preserve the original weights.
 pub fn lied(shape: &Shape, lying: &[W], under: &[Lies]) -> Vec<W> {
     let mut over: FxMap<(usize, usize), usize> = FxMap::default();
     for (n, at) in under.iter().enumerate() {
@@ -319,7 +321,7 @@ pub fn lied(shape: &Shape, lying: &[W], under: &[Lies]) -> Vec<W> {
 mod smoothing;
 pub use smoothing::{moved_only, smooth, smooth_only, smoothed_near};
 
-/// The points up to `rings` edges out from `from`, ring by ring, none `taken`.
+/// Visit up to `rings` edge layers from the seeds, skipping points marked `taken`.
 pub fn rings_behind(shape: &Shape, from: &[usize], taken: &[bool], rings: usize) -> Vec<usize> {
     let (mut seen, mut edge, mut out) = (taken.to_vec(), from.to_vec(), Vec::new());
     for _ in 0..rings {

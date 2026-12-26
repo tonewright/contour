@@ -2,18 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use contour_sparse::Cholesky;
-use fx_hash::FxMap;
 use rayon::prelude::*;
 
-use contour_math::{cross, dot, mat_vec as times, nearest, norm as length, point_key, sub, IDENTITY3};
+use contour_math::{cross, dot, mat_vec as times, nearest, norm as length, sub, IDENTITY3};
 
 use crate::{Turn, Vec3};
 
-// How many times each vertex's stretch is averaged with its neighbours': a stretch that changes from one vertex to the
-// next, as at the edge of what one bone carries, bends the surface it should only lengthen.
+// Average stretch across neighbouring vertices to prevent sharp bends at bone boundaries.
 const SMOOTHED: usize = 10;
 
-/// How a shape is held: how many rounds of turning each neighbourhood and solving for every position it takes.
+/// Iteration settings for as-rigid-as-possible deformation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hold {
     /// Number of local rotation and global solve iterations.
@@ -29,13 +27,16 @@ fn typical(mut spread: Vec<f64>) -> f64 {
     }
 }
 
-/// Positions that keep the shape `rest` gives each vertex's triangles, every edge of them, each vertex's cell turned as
-/// a whole after `stretched` stretches it, a symmetric stretch a vertex, none taken as none (as-rigid-as-possible over
-/// the surface with spokes and rims, Chao et al. 2010, which holds a fold's angle as well as an edge's length), while
-/// each vertex keeps near where `target` puts it as strongly as `pulled` says, against its own edges. `tied` pairs of
-/// vertices, as a garment's and the skin it lies over, are held to their rest offset as an edge is, so separate
-/// surfaces move as one. Vertices at one point at rest, as a seam splits them, move as one; none where the system
-/// cannot be solved.
+/// Fit a mesh to `target` while preserving local shape using the spokes-and-rims ARAP method (Chao et al., 2010).
+///
+/// Give one target position per rest vertex and three vertex indices per triangle.
+/// Coincident rest vertices share a point and use their mean target. A point uses the first
+/// member's stretch matrix (default identity) and the largest pull weight (default zero).
+/// Higher pull weights favour the target. Each `tied` pair links two vertices across surfaces
+/// and penalizes changes to their relative offset. Returns `None` if factorization fails.
+///
+/// # Panics
+/// Panics if a triangle or tie references a missing vertex or `target` is shorter than `rest`.
 pub fn held(
     rest: &[Vec3],
     indices: &[u32],
@@ -45,19 +46,13 @@ pub fn held(
     tied: &[(usize, usize)],
     hold: Hold,
 ) -> Option<Vec<Vec3>> {
-    let mut node_of = vec![0usize; rest.len()];
-    // Only points equal to the bit are one: a seam's split vertices are copies, and modelled detail can sit 0.05 mm
-    // apart, which a rounded key would fold into one point.
-    let mut nodes: FxMap<[u64; 3], usize> = FxMap::default();
+    let node_of: Vec<_> = crate::point_ids(rest).collect();
     let mut members: Vec<Vec<usize>> = Vec::new();
-    for (v, p) in rest.iter().enumerate() {
-        let next = members.len();
-        let n = *nodes.entry(point_key(*p)).or_insert(next);
-        if n == next {
+    for (v, &n) in node_of.iter().enumerate() {
+        if n == members.len() {
             members.push(Vec::new());
         }
         members[n].push(v);
-        node_of[v] = n;
     }
     let count = members.len();
     let p: Vec<Vec3> = members.iter().map(|m| rest[m[0]]).collect();
@@ -97,7 +92,7 @@ pub fn held(
         degree[b] += w;
         edges.push(((a.min(b), a.max(b)), w));
     }
-    // In one order whatever the machine, so a mesh is held the same to the bit each time it is.
+    // Keep the accumulation order deterministic across worker counts.
     edges.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     edges.dedup_by(|one, held| {
         one.0 == held.0 && {
@@ -111,16 +106,18 @@ pub fn held(
         next[b].push(a);
     }
     let mut grown: Vec<Turn> = members.iter().map(|m| stretched.get(m[0]).copied().unwrap_or(IDENTITY3)).collect();
+    let mut scratch = Vec::with_capacity(count);
     for _ in 0..SMOOTHED {
-        let was = grown.clone();
-        grown = (0..count)
+        (0..count)
             .into_par_iter()
             .map(|i| {
                 let n = (1 + next[i].len()) as f64;
-                [0, 1, 2]
-                    .map(|r| [0, 1, 2].map(|c| (was[i][r][c] + next[i].iter().map(|&j| was[j][r][c]).sum::<f64>()) / n))
+                [0, 1, 2].map(|r| {
+                    [0, 1, 2].map(|c| (grown[i][r][c] + next[i].iter().map(|&j| grown[j][r][c]).sum::<f64>()) / n)
+                })
             })
-            .collect();
+            .collect_into_vec(&mut scratch);
+        std::mem::swap(&mut grown, &mut scratch);
     }
     let pull: Vec<f64> = (0..count)
         .map(|i| {
@@ -132,8 +129,11 @@ pub fn held(
     lower.extend(edges.iter().map(|&((a, b), w)| (b, a, -w)));
     let solver = Cholesky::factor(count, &lower)?;
     let mut x = t.clone();
+    let mut turns = scratch;
+    let mut pushes = Vec::new();
+    let mut rhs = Vec::new();
     for _ in 0..hold.rounds {
-        let turns: Vec<Turn> = cells
+        cells
             .par_iter()
             .map(|own| {
                 let mut s = [[0.0; 3]; 3];
@@ -148,12 +148,13 @@ pub fn held(
                 }
                 nearest(&s).unwrap_or(IDENTITY3)
             })
-            .collect();
-        let mut rhs: Vec<Vec3> = (0..count).map(|i| t[i].map(|v| pull[i] * v)).collect();
-        let pushes: Vec<Vec3> = terms
+            .collect_into_vec(&mut turns);
+        rhs.clear();
+        rhs.extend((0..count).map(|i| t[i].map(|v| pull[i] * v)));
+        terms
             .par_iter()
             .map(|&(cell, a, b, w)| times(&turns[cell], times(&grown[cell], sub(p[a], p[b]))).map(|r| w * r))
-            .collect();
+            .collect_into_vec(&mut pushes);
         for (&(_, a, b, _), push) in terms.iter().zip(&pushes) {
             for k in 0..3 {
                 rhs[a][k] += push[k];

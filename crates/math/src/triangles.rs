@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The nearest point of many triangles, by a tree of boxes.
+//! Nearest-point queries over a hierarchy of triangle bounding boxes.
 
 use crate::{closest, dot, sub, Vec3};
 
@@ -17,7 +17,7 @@ struct Node {
     count: u32,
 }
 
-/// Triangles, held in a tree of the boxes round them.
+/// Triangle index for nearest-point queries.
 #[derive(Debug, Clone)]
 pub struct Triangles {
     corners: Vec<[Vec3; 3]>,
@@ -26,7 +26,7 @@ pub struct Triangles {
     order: Vec<u32>,
 }
 
-/// A point of a triangle: which, its barycentric weights there, and how far it lies.
+/// Projection onto a triangle in the input mesh.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
     /// Index into the original input, including any skipped triangles.
@@ -81,7 +81,7 @@ fn away(p: Vec3, node: &Node) -> f64 {
     gap(p, node.low, node.high)
 }
 
-/// The box round some points, to say which of several sets of triangles a point can reach before one is built.
+/// Axis-aligned bounding box for pruning distance queries.
 #[derive(Debug, Clone, Copy)]
 pub struct Bounds {
     low: Vec3,
@@ -89,7 +89,7 @@ pub struct Bounds {
 }
 
 impl Bounds {
-    /// The box round `points`; round none, it reaches nothing.
+    /// Bound the supplied points. Empty input yields a box that matches no queries.
     pub fn round(points: impl Iterator<Item = Vec3>) -> Bounds {
         let (low, high) = points.fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), p| {
             (std::array::from_fn(|a| lo[a].min(p[a])), std::array::from_fn(|a| hi[a].max(p[a])))
@@ -104,7 +104,7 @@ impl Bounds {
 }
 
 impl Triangles {
-    /// `corners` held for [`nearest`](Self::nearest). A triangle with a corner that is not finite is never found.
+    /// Build the index, ignoring triangles with nonfinite coordinates.
     pub fn new(corners: Vec<[Vec3; 3]>) -> Triangles {
         let mut order = Vec::with_capacity(corners.len());
         let mut widths = Vec::with_capacity(corners.len());
@@ -127,13 +127,14 @@ impl Triangles {
         Triangles { corners, width, nodes, order }
     }
 
-    /// The middle triangle's width, or a sixty-fourth of their whole extent if that is more: a length of their scale.
+    /// Estimate mesh scale using the larger of the median triangle width and 1/64 of the total extent.
     pub fn width(&self) -> f64 {
         self.width
     }
 
-    /// The nearest point within `reach` of `p` that `keep` takes, asked of each point nearer than the best so far with
-    /// its triangle and barycentric weights; `None` where there is none. A tie goes to the lowest triangle.
+    /// Find the nearest projection accepted by `keep` within `reach`. The callback receives
+    /// the original triangle index and barycentric weights. Ties favour the lowest triangle
+    /// index. Returns `None` if no projection qualifies.
     pub fn nearest(&self, p: Vec3, reach: f64, keep: impl Fn(usize, [f64; 3]) -> bool) -> Option<Point> {
         let mut best: Option<Point> = None;
         let root = self.nodes.first()?;

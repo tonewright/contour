@@ -1,23 +1,23 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A piece's vertices with no weight given what the paint of their own welded island gives them.
+//! Fill missing weights within each connected component.
 
 use crate::influence::{blended, W};
 use crate::weld::{fill, Shape};
 use crate::{Weighted, Weights};
 
-/// What a piece's vertices with no weight take from their own island.
+/// Results of filling unweighted vertices on a welded mesh.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Own {
-    /// Each vertex with no weight on an island some vertex of which holds weight, with what it takes there.
+    /// Filled vertex indices and their new weights.
     pub vertices: Vec<(usize, Weights)>,
-    /// The vertices with no weight on an island none of whose vertices holds any.
+    /// Vertices in components with no painted weights.
     pub left: Vec<usize>,
 }
 
-/// The vertices of `piece` with no weight filled between the vertices of their island that hold some, each on the
-/// labels its weights name; an island is welded by position, so a vertex split at a UV seam stays one with its twin.
+/// Fill missing weights using painted neighbours in the same component.
+/// Vertices split at a UV seam share a point if their weld keys match.
 pub fn own(piece: &Weighted) -> Own {
     let (shape, _) = Shape::of(std::slice::from_ref(piece));
     let weighs = |v: usize| blended(piece.weights[v].iter().copied());

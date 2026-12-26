@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use fx_hash::FxMap;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -51,21 +50,17 @@ impl Brush {
     /// # Panics
     /// Panics if a triangle refers to a missing position.
     pub fn new(positions: &[Vec3], indices: &[u32]) -> Self {
-        let mut points = FxMap::default();
-        points.reserve(positions.len());
         let mut point_of = Vec::with_capacity(positions.len());
         let mut first = Vec::new();
         let mut twin = Vec::with_capacity(positions.len());
-        for (v, &p) in positions.iter().enumerate() {
-            let id = *points.entry(contour_math::point_key(p)).or_insert_with(|| {
+        for (v, id) in crate::point_ids(positions).enumerate() {
+            if id == first.len() {
                 first.push(usize::MAX);
-                first.len() - 1
-            });
+            }
             point_of.push(id);
             twin.push(std::mem::replace(&mut first[id], v));
         }
         let count = first.len();
-        drop(points);
         let pairs = indices
             .as_chunks::<3>()
             .0

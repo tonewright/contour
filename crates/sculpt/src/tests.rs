@@ -70,3 +70,12 @@ fn cached_samples_reset_between_centres_and_preserve_split_vertices() {
         }
     }
 }
+
+#[test]
+fn sculpt_points_merge_signed_zero_but_keep_nearby_detail_in_encounter_order() {
+    let positions = [[1., 0., 0.], [0.; 3], [1., -0., 0.], [1. + 1e-8, 0., 0.], [-0.; 3]];
+    assert_eq!(super::point_ids(&positions).collect::<Vec<_>>(), [0, 1, 0, 2, 1]);
+    let target = [[2.; 3], [0.; 3], [4.; 3], [7.; 3], [2.; 3]];
+    let fit = super::held(&positions, &[], &target, &[], &[], &[], super::Hold { rounds: 0 }).unwrap();
+    assert_eq!(fit, [[3.; 3], [1.; 3], [3.; 3], [7.; 3], [1.; 3]]);
+}

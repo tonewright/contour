@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A sparse symmetric positive definite matrix factored as `L·Lᵀ` once, its rows and columns reordered by approximate
-//! minimum degree (Amestoy, Davis and Duff 1996) so `L` stays sparse, and solved for any number of right-hand sides
-//! after. Multifrontal: columns of one pattern are factored together as a dense block, as a mesh's separators are.
+//! Sparse Cholesky factorization for symmetric positive definite systems.
+//! Approximate minimum degree ordering (Amestoy, Davis and Duff, 1996) limits fill-in.
+//! The multifrontal solver factors columns with the same sparsity pattern together.
 
 mod degree;
 mod symbolic;
@@ -32,8 +32,9 @@ struct Update {
 }
 
 impl Cholesky {
-    /// The factor of the `n × n` matrix whose lower triangle `lower` lists as `(row, column, value)`, `row ≥ column`,
-    /// repeats summed; none where an entry lies outside it or the matrix is not positive definite.
+    /// Factor an `n × n` matrix from lower-triangle entries `(row, column, value)`.
+    /// Repeated entries add. Returns `None` for out-of-range entries, entries above
+    /// the diagonal or a matrix that cannot be factored.
     pub fn factor(n: usize, lower: &[(usize, usize, f64)]) -> Option<Cholesky> {
         if lower.iter().any(|&(r, c, _)| r >= n || c > r) {
             return None;
@@ -85,11 +86,10 @@ impl Cholesky {
         Some(Cholesky { order: shape.order, blocks })
     }
 
-    /// `x` with `A·x = b` for each of the three columns of `b`, as a point's coordinates are, `b` a row for each of the
-    /// matrix's `n`.
+    /// Solve `A·x = b` for three right-hand sides at once, one per coordinate.
     ///
     /// # Panics
-    /// Panics unless `b` has one row for each row in the factored matrix.
+    /// Panics unless `b` has one row per matrix row.
     pub fn solve(&self, b: &[Row]) -> Vec<Row> {
         assert_eq!(b.len(), self.order.len(), "a row of the right-hand side for each of the matrix's");
         self.solved(b)

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A surface's weights read at a point, and a piece's vertices given what they touch of it, the rings behind them
-//! refilled so no step is left in the weights.
+//! Transfer skin weights across a seam and blend the result into adjacent edge rings.
 
 use contour_math::triangles::{Point, Triangles};
 use contour_math::{add, dot, scale, unit, Vec3};
@@ -13,16 +12,13 @@ use crate::influence::{blended, W};
 use crate::weld::{fill, near_key, rings_behind, Key, Shape};
 use crate::{Weighted, Weights};
 
-/// How near a surface a point lies on it, whatever its normal: thinner than any layer, as a seam's two sides often face
-/// apart where they close, and a surface a little farther that faces took 12 mm gaps on a real body's seams.
+// Near a seam, opposing normals are common. Within this distance, prefer the nearest surface.
 const ON_IT: f64 = 0.001;
 
-/// How much farther than the nearest surface one may lie and still be taken for facing `p`: two layers beside it lie
-/// alike far, and a surface farther off is not what it touches.
+// Beyond close contact, search for a facing triangle up to twice the nearest distance.
 const BESIDE: f64 = 2.0;
 
-/// Triangles, with the normals and weights at their corners: what a vertex may take its weights from, and how near it
-/// and how turned from it a vertex may stand and still take them.
+/// Indexed triangles with per-vertex normals and skin weights for projection queries.
 pub struct Surface {
     triangles: Triangles,
     corners: Vec<[u32; 3]>,
@@ -32,18 +28,19 @@ pub struct Surface {
     facing: f64,
 }
 
-/// What a point within reach of a surface takes of it.
+/// Interpolated weights and normal agreement at a nearby point.
 #[derive(Clone, Copy)]
 pub struct Under {
     /// The weights at the nearest point.
     pub weights: W,
-    /// Whether the surface there faces as the point does.
+    /// Whether the interpolated and query normals meet the cosine threshold.
     pub faces: bool,
 }
 
 impl Surface {
-    /// The surface of `corners` over `positions`, a vertex's `normals` and `weights` by the same index, taken within
-    /// `reach` by a vertex whose normal turns from the surface's by an angle of cosine `facing` or less.
+    /// Build a surface using vertex indices in `corners`. Use the same indexing for all attributes.
+    /// `reach` is a distance in position units and `facing` is the minimum normal dot product.
+    /// Weights may be supplied later with [`Self::weighed`].
     pub fn new(
         positions: &[Vec3],
         normals: Vec<Vec3>,
@@ -56,13 +53,12 @@ impl Surface {
         Surface { triangles, corners, normals, weights, reach, facing }
     }
 
-    /// This surface reading `weights` at its vertices, by the same index: a surface made before its weights were read,
-    /// so only the vertices an answer's points need are read.
+    /// Replace the per-vertex weights without rebuilding the triangle index.
     pub fn weighed(self, weights: Vec<Weights>) -> Surface {
         Surface { weights, ..self }
     }
 
-    /// The vertices whose weights an answer at `points` reads: each point's triangle's corners, once each, in order.
+    /// Return the unique vertex indices needed to interpolate `points`, sorted in ascending order.
     pub fn corners_of<'a>(&self, points: impl IntoIterator<Item = &'a Point>) -> Vec<u32> {
         let mut out: Vec<u32> = points.into_iter().flat_map(|p| self.corners[p.triangle]).collect();
         out.sort_unstable();
@@ -70,9 +66,9 @@ impl Surface {
         out
     }
 
-    fn normal_at(&self, point: (usize, [f64; 3])) -> Vec3 {
+    fn normal_at(&self, triangle: usize, shares: [f64; 3]) -> Vec3 {
         (0..3).fold([0.0; 3], |at, k| {
-            add(at, scale(self.normals.get(self.corners[point.0][k] as usize).copied().unwrap_or_default(), point.1[k]))
+            add(at, scale(self.normals.get(self.corners[triangle][k] as usize).copied().unwrap_or_default(), shares[k]))
         })
     }
 
@@ -85,7 +81,7 @@ impl Surface {
         if nearest.distance <= ON_IT {
             return Some(nearest);
         }
-        let turned = |t: usize, shares: [f64; 3]| self.faces(self.normal_at((t, shares)), normal);
+        let turned = |t: usize, shares: [f64; 3]| self.faces(self.normal_at(t, shares), normal);
         self.triangles.nearest(p, self.reach.min(nearest.distance * BESIDE), turned).or(Some(nearest))
     }
 
@@ -98,44 +94,44 @@ impl Surface {
         heaviest(self.corners_at(point), limit, out);
     }
 
-    /// The point of this surface nearest `p`, however far; `None` for a surface of nothing.
+    /// Find the closest point without a distance limit. Returns `None` on an empty surface.
     pub fn nearest(&self, p: Vec3) -> Option<Point> {
         self.triangles.nearest(p, f64::INFINITY, |_, _| true)
     }
 
-    /// The weights at `point` of this surface, at most `limit` of them.
+    /// Interpolate up to `limit` influences at a point returned by this surface.
     pub fn weights_of(&self, point: &Point, limit: usize) -> Weights {
         let mut out = Vec::with_capacity(limit.min(crate::influence::INFLUENCES));
         self.weights_there(point, limit, &mut out);
         out
     }
 
-    /// The weights at the point of this surface nearest `p`, at most `limit` of them; `None` for a surface of nothing.
+    /// Interpolate at the nearest point without a distance limit. Returns `None` on an empty surface.
     pub fn weights_at(&self, p: Vec3, limit: usize) -> Option<Weights> {
         Some(self.weights_of(&self.nearest(p)?, limit))
     }
 
-    /// What `p`, its normal `normal`, takes of the nearest point within reach; `None` where nothing is within it.
+    /// Return the nearest sample within reach and whether its normal meets the facing threshold.
     pub fn under(&self, p: Vec3, normal: Vec3) -> Option<Under> {
         let hit = self.triangles.nearest(p, self.reach, |_, _| true)?;
-        let faces = self.faces(self.normal_at((hit.triangle, hit.shares)), normal);
+        let faces = self.faces(self.normal_at(hit.triangle, hit.shares), normal);
         Some(Under { weights: blended(self.corners_at(&hit)), faces })
     }
 }
 
-/// What a seam changed.
+/// Updated vertices and unmatched selections after seam transfer.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Matched {
-    /// Each vertex given new weights, with them.
+    /// Updated vertex indices and their new weights.
     pub vertices: Vec<(usize, Weights)>,
-    /// How many of them are of the selection; the rest are the rings behind it.
+    /// Number of initial entries in `vertices` on the seam. The rest belong to the fill region.
     pub seam: usize,
-    /// The selected vertices that touch nothing, which keep their weights.
+    /// Selected vertices with no usable source weights, in ascending order.
     pub left: Vec<usize>,
 }
 
-/// The points of `piece`, welded into `shape`, its `selected` vertices stand at, in order, each with what it touches of
-/// `surface`; a vertex's twins, standing where it stands, go with it.
+/// Project each selected welded point once, in point ID order. Outside the close-contact
+/// threshold, prefer a facing triangle within twice the nearest distance and within reach.
 pub fn touches(shape: &Shape, piece: &Weighted, surface: &Surface, selected: &[usize]) -> Vec<(usize, Option<Point>)> {
     let mut chosen: Vec<usize> = selected.iter().map(|&v| shape.node[0][v]).collect();
     chosen.sort_unstable();
@@ -144,8 +140,8 @@ pub fn touches(shape: &Shape, piece: &Weighted, surface: &Surface, selected: &[u
     chosen.into_iter().map(|n| (n, surface.touched(shape.at(pieces, n), shape.normal(pieces, n)))).collect()
 }
 
-/// The vertices of the piece welded into `shape` whose weights a seam of its `selected` vertices reads, `rings` behind
-/// them: those within one ring more, which the rings are filled between, a vertex's twins with it.
+/// Return all vertex indices that [`matched`] can read, sorted in ascending order.
+/// Include split vertices and one ring beyond the fill region for boundary weights.
 pub fn read_by(shape: &Shape, selected: &[usize], rings: usize) -> Vec<usize> {
     let mut seen = vec![false; shape.members.len()];
     let from: Vec<usize> =
@@ -157,9 +153,9 @@ pub fn read_by(shape: &Shape, selected: &[usize], rings: usize) -> Vec<usize> {
     out
 }
 
-/// The points `touched`, as [`touches`] found them on `surface`, of `piece`, welded into `shape`, given the weights there,
-/// each at most `limit`, and `rings` of edges behind those that touched something filled between them and the weights
-/// beyond. A vertex reads only the weights [`read_by`] names.
+/// Transfer up to `limit` influences from the projections returned by [`touches`].
+/// Fill `rings` adjacent edge layers using the transferred weights and the fixed outer boundary.
+/// Only the vertex weights listed by [`read_by`] need to be populated.
 pub fn matched(
     shape: &Shape,
     piece: &Weighted,
@@ -198,8 +194,8 @@ pub fn matched(
     }
     fill(shape, &mut cur, &fixed, &band);
     let mut vertices = Vec::new();
+    let mut cut = found;
     for &n in seam.iter().chain(&band) {
-        let mut cut = Vec::with_capacity(limit.min(crate::influence::INFLUENCES));
         heaviest(cur[n].get().iter().copied(), limit, &mut cut);
         vertices.extend(members(n).map(|v| (v, cut.clone())));
     }
@@ -207,7 +203,7 @@ pub fn matched(
     Matched { seam: seam.iter().map(|&n| shape.members[n].len()).sum(), vertices, left }
 }
 
-/// The part of a piece a seam reaches: its vertices, in order, and its triangles' corners by a vertex's place among them.
+/// A subset of the input mesh with local triangle indices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Around {
     /// Original vertex indices in ascending order.
@@ -216,10 +212,9 @@ pub struct Around {
     pub indices: Vec<u32>,
 }
 
-/// The part of `piece` a seam of its `selected` vertices, `rings` behind them, reaches: every vertex within `rings + 2`
-/// edges of one selected, a vertex's twins at its [`near_key`] with it, and every triangle of those within one edge fewer,
-/// so the part welds into the points, edges and order a weld of the whole piece gives them; `None` where that is most of
-/// the piece.
+/// Extract the region needed for a local weld, including split vertices and two extra
+/// rings of neighbours. Return `None` when the region exceeds half the mesh or `rings + 2`
+/// overflows. In that case, weld the full mesh.
 pub fn around(piece: &Weighted, selected: &[usize], rings: usize) -> Option<Around> {
     let count = piece.positions.len();
     let mut keys: FxMap<Key, u32> = FxMap::default();

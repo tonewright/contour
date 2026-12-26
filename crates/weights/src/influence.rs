@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A vertex's bones and weights: lists merged and cut to the influences a vertex keeps.
+//! Inline storage for surface weight operations.
 
 /// Maximum influences kept by the inline surface passes. Use contour_skin::heaviest for other limits.
 pub const INFLUENCES: usize = 8;
 
-/// `pairs` cut to the [`INFLUENCES`] heaviest, weighing one.
+/// Merge duplicate bones, retain up to [`INFLUENCES`] and normalize the result.
 pub fn kept(pairs: impl IntoIterator<Item = (usize, f64)>) -> Vec<(usize, f64)> {
     let mut out = Vec::with_capacity(INFLUENCES);
     contour_skin::heaviest(pairs, INFLUENCES, &mut out);
     out
 }
 
-/// A vertex's bones and weights, at most [`INFLUENCES`], held inline as the passes copy them.
+/// Up to [`INFLUENCES`] bone and weight pairs stored inline.
 #[derive(Clone, Copy, Default)]
 pub struct W {
     len: u8,
@@ -42,7 +42,7 @@ thread_local! {
     static SUMS: std::cell::RefCell<Vec<(usize, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// [`kept`] of `pairs`, as a [`W`].
+/// Apply [`kept`] and store the result inline, reusing per-thread scratch space.
 pub fn blended(pairs: impl Iterator<Item = (usize, f64)>) -> W {
     SUMS.with(|sums| {
         let mut out = sums.borrow_mut();

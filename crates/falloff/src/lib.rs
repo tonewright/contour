@@ -1,43 +1,43 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How much of an edit a point takes by `t`, its share of the edit's reach, each held to `0..=1` outside it.
+//! Cubic and quintic interpolation curves for a normalized distance `t` clamped to `0..=1`.
 
-/// `t²(3 − 2t)`: 0 at 0 rising to 1 at 1, flat at both ends.
+/// Cubic smoothstep, rising from zero to one with zero slope at both endpoints.
 #[inline]
 pub fn rise(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// [`rise`] in `f32`, of many points in step.
+/// Single-precision version of [`rise`].
 #[inline]
 pub fn rise_single(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// `1 − t²(3 − 2t)`: a brush's ease, flat at both ends but bending at once, which a large step shows as a ring.
+/// Cubic falloff `1 − t²(3 − 2t)` with zero slope at both endpoints.
 #[inline]
 pub fn ease(t: f64) -> f64 {
     1.0 - rise(t)
 }
 
-/// `1 − t³(10 − 15t + 6t²)`: falls from 1 to 0 with its slope and its bend both 0 at either end.
+/// Quintic falloff from one to zero, with zero first and second derivatives at both endpoints.
 #[inline]
 pub fn smooth(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     1.0 - t * t * t * (10.0 - 15.0 * t + 6.0 * t * t)
 }
 
-/// [`smooth`] in `f32`, of many points in step.
+/// Single-precision version of [`smooth`].
 #[inline]
 pub fn smooth_single(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     1.0 - t * t * t * (10.0 - 15.0 * t + 6.0 * t * t)
 }
 
-/// The slope of [`rise`] by `t`: `6t(1 − t)`, and 0 outside `0..=1`.
+/// Derivative of [`rise`], zero outside `0..=1`.
 #[inline]
 pub fn rise_slope(t: f64) -> f64 {
     if (0.0..=1.0).contains(&t) {
@@ -47,7 +47,7 @@ pub fn rise_slope(t: f64) -> f64 {
     }
 }
 
-/// The slope of [`smooth`] by `t`: `−30t²(1 − t)²`, and 0 outside `0..=1`.
+/// Derivative of [`smooth`], zero outside `0..=1`.
 #[inline]
 pub fn smooth_slope(t: f64) -> f64 {
     if (0.0..=1.0).contains(&t) {

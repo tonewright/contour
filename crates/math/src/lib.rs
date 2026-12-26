@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Three-space in `f64`: vectors, three-by-three matrices (rows), affine transforms, the symmetric eigensolver, turns
-//! as quaternions, the nearest point of a triangle, the nearest of many points by a k-d tree, items filed by the
-//! cells of a grid, and a direction spelled octahedral in two numbers; its vectors in `f32` too, as sheets and meshes
-//! hold them. Nothing here knows about bones, meshes or files.
+//! 3D vectors, matrices, affine transforms, rotations and spatial queries.
+//! Coordinates use `f64` by default. Matrices store rows and multiply column vectors.
+//! Single-precision operations are available for vertex data.
 //!
 //! ```
 //! use contour_math::Affine;
@@ -67,7 +66,7 @@ macro_rules! vectors {
             dot(a, a).sqrt()
         }
 
-        /// `a` at unit length, or `None` where it has none to scale.
+        /// Normalize `a`. Return `None` for a nonfinite length or a length at most 1e-12.
         #[inline]
         pub fn unit(a: [$real; 3]) -> Option<[$real; 3]> {
             let n = norm(a);
@@ -134,8 +133,8 @@ pub fn inverse(m: &Mat3) -> Option<Mat3> {
     Some([[c0[0] * d, c1[0] * d, c2[0] * d], [c0[1] * d, c1[1] * d, c2[1] * d], [c0[2] * d, c1[2] * d, c2[2] * d]])
 }
 
-/// `m`'s rows made orthonormal by Gram–Schmidt from the first, the third their cross; none where the first two rows are
-/// parallel or one is zero.
+/// Apply Gram–Schmidt to the first two rows and use their cross product for the third.
+/// Returns `None` if the first two rows cannot form an orthonormal pair.
 pub fn orthonormal(m: &Mat3) -> Option<Mat3> {
     let x = unit(m[0])?;
     let y = unit(sub(m[1], scale(x, dot(m[1], x))))?;
@@ -152,8 +151,7 @@ pub fn from_columns(x: Vec3, y: Vec3, z: Vec3) -> Mat3 {
     [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]
 }
 
-/// The rotation part's axis scaled by twice the sine of its angle: the skew part of `m`, which needs no division and
-/// keeps its sign from frame to frame.
+/// Extract the skew part of a rotation matrix as the rotation axis scaled by twice the sine of the angle.
 pub fn spin(m: &Mat3) -> Vec3 {
     [m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]]
 }

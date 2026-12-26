@@ -6,24 +6,31 @@ use crate::influence::{blended, W};
 use contour_math::{add, Vec3};
 use rayon::prelude::*;
 
-// Bound task splitting without serializing an entire brush-sized patch.
+// Run small patches on the calling thread.
 const SMOOTH_BATCH: usize = 64;
 
 fn evened<'a>(shape: &Shape, n: usize, at: impl Fn(usize) -> &'a W) -> W {
     blended(shape.next[n].iter().map(|&m| at(m)).chain([at(n), at(n)]).flat_map(|l| l.get().iter().copied()))
 }
 
-/// `pre` evened over the surface `passes` times, each point weighing itself twice against its neighbours.
+/// Smooth weights over all points for `passes` iterations. Each point contributes twice
+/// its own weights and once the weights of each neighbour.
 pub fn smooth(shape: &Shape, pre: &[W], passes: usize) -> Vec<W> {
-    smooth_only(shape, pre, &vec![true; pre.len()], passes)
+    all_points(pre.to_vec(), passes, |n, seen| evened(shape, n, |m| &seen[m]))
 }
 
-/// [`smooth`] of the points `free` only, the rest held.
+/// Apply [`smooth`] only to points marked `true` in `free`. Other points retain their weights.
+///
+/// # Panics
+/// Panics if the mask and input lengths differ.
 pub fn smooth_only(shape: &Shape, pre: &[W], free: &[bool], passes: usize) -> Vec<W> {
     passed(pre, free, passes, |n, seen| evened(shape, n, |m| &seen[m]))
 }
 
-/// [`smooth_only`] of offsets: each free point's evened against its neighbours', itself counted twice.
+/// Smooth displacements using the same mask and neighbour weights as [`smooth_only`].
+///
+/// # Panics
+/// Panics if the mask and input lengths differ.
 pub fn moved_only(shape: &Shape, pre: &[Vec3], free: &[bool], passes: usize) -> Vec<Vec3> {
     passed(pre, free, passes, |n, seen| {
         let sum = shape.next[n].iter().fold([0.0; 3], |a, &m| add(a, seen[m]));
@@ -39,22 +46,11 @@ fn passed<T: Copy + Default + Send + Sync>(
 ) -> Vec<T> {
     assert_eq!(pre.len(), free.len(), "expected one mask entry per point");
     let mut cur = pre.to_vec();
-    if passes == 0 || pre.is_empty() {
+    if passes == 0 {
         return cur;
     }
     if free.iter().all(|&b| b) {
-        let mut next = vec![T::default(); cur.len()];
-        for _ in 0..passes {
-            let seen = &*cur;
-            let step = |(n, v): (usize, &mut T)| *v = even(n, seen);
-            if next.len() < 2 * SMOOTH_BATCH {
-                next.iter_mut().enumerate().for_each(step);
-            } else {
-                next.par_iter_mut().enumerate().for_each(step);
-            }
-            std::mem::swap(&mut cur, &mut next);
-        }
-        return cur;
+        return all_points(cur, passes, even);
     }
     let list: Vec<usize> = (0..pre.len()).filter(|&n| free[n]).collect();
     if list.is_empty() {
@@ -73,9 +69,34 @@ fn passed<T: Copy + Default + Send + Sync>(
     cur
 }
 
-// A point `passes` edges from every change smooths to what it did; one within it needs `pre` from `passes` edges further.
-/// [`smooth`] of `pre` again where it `changed` since the smoothing that made `last`; `None` where that reaches most of
-/// the surface.
+fn update<T: Send>(output: &mut [T], value: impl Fn(usize) -> T + Sync) {
+    let step = |(n, v): (usize, &mut T)| *v = value(n);
+    if output.len() < 2 * SMOOTH_BATCH {
+        output.iter_mut().enumerate().for_each(step);
+    } else {
+        output.par_iter_mut().with_min_len(SMOOTH_BATCH).enumerate().for_each(step);
+    }
+}
+
+fn all_points<T: Copy + Default + Send + Sync>(
+    mut cur: Vec<T>,
+    passes: usize,
+    even: impl Fn(usize, &[T]) -> T + Sync,
+) -> Vec<T> {
+    if passes == 0 || cur.is_empty() {
+        return cur;
+    }
+    let mut next = vec![T::default(); cur.len()];
+    for _ in 0..passes {
+        update(&mut next, |n| even(n, &cur));
+        std::mem::swap(&mut cur, &mut next);
+    }
+    cur
+}
+
+/// Update the previous [`smooth`] result `last` after edits to `changed` points in `pre`.
+/// An edit propagates up to `passes` edges. Computing those outputs reads up to twice that distance.
+/// Returns `None` if the required region exceeds half the mesh or the distance overflows.
 pub fn smoothed_near(shape: &Shape, pre: &[W], last: &[W], changed: &[usize], passes: usize) -> Option<Vec<W>> {
     if changed.is_empty() {
         return Some(last.to_vec());
@@ -114,13 +135,7 @@ pub fn smoothed_near(shape: &Shape, pre: &[W], last: &[W], changed: &[usize], pa
         (list.iter().map(|&n| pre[n]).collect(), vec![W::default(); list.len()]);
     for pass in 1..=passes {
         let upto = list.partition_point(|&n| depth[n] <= reach - pass);
-        let seen = &vals;
-        let step = |(i, w): (usize, &mut W)| *w = evened(shape, list[i], |m| &seen[local[m] as usize]);
-        if upto < 2 * SMOOTH_BATCH {
-            next[..upto].iter_mut().enumerate().for_each(step);
-        } else {
-            next[..upto].par_iter_mut().with_min_len(SMOOTH_BATCH).enumerate().for_each(step);
-        }
+        update(&mut next[..upto], |i| evened(shape, list[i], |m| &vals[local[m] as usize]));
         std::mem::swap(&mut vals, &mut next);
     }
     let mut out = last.to_vec();
