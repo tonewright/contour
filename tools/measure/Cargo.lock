@@ -93,7 +93,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "fx-hash"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/tacet?rev=4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c#4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c"
+source = "git+https://github.com/tonewright/tacet?rev=764c544efc4351ff5cc1d0b185f3debdc78d0bd2#764c544efc4351ff5cc1d0b185f3debdc78d0bd2"
 
 [[package]]
 name = "rayon"

@@ -2,19 +2,13 @@
 
 ## First consumers
 
-The [isolated Blender and library trials](docs/INTEROPERABILITY.md) exercised the math and skin
-packages from Git. The production applications still use their existing implementations.
+Overtone now uses Contour math and skin in its mesh adapter and Blender scene converter.
+The [production migration](https://github.com/tonewright/overtone/blob/0406d0520/docs/CONTOUR.md)
+keeps glTF storage in Inlay and game decoding, palettes and buffer validation in Overtone.
+The [Blender and library trials](docs/INTEROPERABILITY.md) cover the numerical boundary.
 
-1. Pin the same Contour revision in the Blender scene converter and Overtone mesh adapter.
-   Replace `overtone-linear` with `contour-math`. Import `heaviest` directly from `contour-skin` in
-   the scene converter. Keep glTF and GLB handling in Inlay.
-2. Re-export the influence and pose functions from the Overtone mesh adapter while callers move.
-   Keep game decoding, palettes and buffer validation there. Compare synthetic scene bytes, weight
-   packing and pose output before removing the old implementations.
-3. Repeat the comparisons on the production integration. Keep the existing weight cutoff explicit
-   and compare the saved GLB with the old writer at that same cutoff. Check the installed add-on
-   through its open and save commands, including a model with shape keys and eight influences.
-   Keep the decoded scene budget in the host and test the refusal path for oversized scenes.
+Check the installed add-on through its open and save commands, including a model with shape keys
+and eight influences. Keep the decoded scene budget in the host and test oversized scenes.
 
 ## Surface tools
 

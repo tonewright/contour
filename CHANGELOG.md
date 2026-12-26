@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Integration
+
+- Aligned the Tacet revision with Overtone so incremental transfer can share its weld map.
+
 ### Geometry review
 
 - Added `contour_math::mesh::validate` with indexed diagnostics and a borrowed triangle view.
