@@ -7,7 +7,15 @@ respect the privacy of contributors and the ownership of models.
 Harassment, discrimination, threats, unwanted sexual attention, personal attacks, retaliation and
 sharing private information without permission are prohibited.
 
-Report incidents privately to a Tonewright repository administrator through an existing team contact.
-If that person is involved, contact a different organization owner. Share details only with those
-handling the report. Uninvolved maintainers can request changes, remove content or restrict access.
+## Report misconduct
+
+[Report abuse directly to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
+if a maintainer is involved or a visible request would put you at risk.
+
+Contact an uninvolved maintainer privately or
+[request a private contact](https://github.com/tonewright/contour/issues/new?template=contact.md).
+The request and your username are visible to everyone who can read the repository.
+Leave the template unchanged and share details only through a private channel.
+
+Uninvolved maintainers can request changes, remove content or restrict access.
 A different organization owner can review an appeal.

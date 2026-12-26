@@ -1,20 +1,32 @@
-# Consuming and releasing Contour
+# Releasing Contour
 
-The initial workspace is private and unreleased. Cargo publishing is disabled. Use the same full
-Git revision for all Contour packages in a consumer. Access to the private repository is required.
-For example, replace `<commit>` below with a tested 40-character commit ID.
+Contour distributes all seven crates together through Git. Cargo registry publishing is disabled.
 
-```toml
-[dependencies]
-contour-math = { git = "https://github.com/tonewright/contour", rev = "<commit>" }
-contour-skin = { git = "https://github.com/tonewright/contour", rev = "<commit>" }
-```
+## Prepare a revision
 
-Commit the consumer lockfile. Check `cargo tree -d` for duplicate versions. Run the relevant host
-tests and review output differences before adopting a new revision.
+1. Set the workspace version in [Cargo.toml](Cargo.toml). Update both lockfiles and date the
+   [changelog](CHANGELOG.md). Document any changes to tolerances, defaults, input checks,
+   output order, public signatures or minimum Rust version.
+2. Run the [verification commands](CONTRIBUTING.md#verification). Compare affected outputs and
+   [benchmarks](docs/BENCHMARKS.md). Record the compiler, platform and worker count.
+3. Review the files in the release tree, including examples, notices, [source history](docs/PROVENANCE.md)
+   and the dependency licenses. Use only synthetic fixtures that can be redistributed.
+4. Merge through a reviewed pull request. Confirm the successful **Check Contour** push run
+   belongs to the exact commit on `main`. Run the manual workflow on that commit for the
+   extended rotation tests.
 
-For a coordinated release, review the [migration plan](ROADMAP.md), set the workspace version, update
-the lockfile and date the [changelog](CHANGELOG.md). Identify changes to units, numerical behavior,
-API signatures and the minimum Rust version. Run the [verification suite](CONTRIBUTING.md#verification)
-and check CI on the intended commit. Create a version tag only when a release has been requested.
-Verify the tag resolves to the tested commit before notifying consumers.
+## Tag and verify
+
+1. After approval to release, create an annotated `vX.Y.Z` tag at the tested commit.
+   Verify the tag resolves to that commit. Protected release tags cannot be moved or deleted.
+2. Build the [README example](README.md#install) from a fresh project using the new full commit
+   ID. For the first public release, repeat with an empty Cargo cache and no organization
+   credentials after visibility changes. Confirm private vulnerability reporting is enabled.
+3. Publish the release notes with the commit ID, Rust version, upgrade steps and known limitations.
+   Update the README pin in a follow-up pull request. If a correction is needed, issue a new version.
+
+## Adopt an update
+
+Use the same full commit ID for every Contour crate. Commit the consumer lockfile, inspect
+`cargo tree -d`, and run tests that cover the affected calls. If the consumer stores the weld
+map, check the [Tacet revision](docs/DEPENDENCIES.md) as well.

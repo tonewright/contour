@@ -1,6 +1,6 @@
 # Using Contour
 
-**Status — built · 2026-12-25.** These examples use synthetic data in memory.
+These examples use synthetic data in memory.
 Read [input checks](VALIDATION.md) first when the data comes from a file.
 
 ## Transfer skin weights to a point
@@ -53,8 +53,9 @@ connectivity. For a single stroke, `contour_sculpt::falloff` returns an owned ve
 `Shape::fits` checks vertex counts and index arrays only. The caller must also check weld membership.
 For incremental smoothing, keep the previous result, list every changed point and call
 `smoothed_near` with the same pass count. If it returns `None`, perform a full `smooth`.
-For seam edits, `read_by` identifies the source rows required for a selection. Retain the
-original vertex indexing for those rows.
+For seam edits, `read_by` identifies weight rows on the mesh being edited. On the source surface,
+`Surface::corners_of` identifies the rows needed for the projections. Keep the original vertex
+indices in both sets of rows.
 
 ## Verify the host adapter
 

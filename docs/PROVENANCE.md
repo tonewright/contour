@@ -1,8 +1,8 @@
 # Source history
 
 The initial extraction imports a snapshot from
-[tonewright/overtone at c06f30c32b35530fa82322230571513e02091671](https://github.com/tonewright/overtone/tree/c06f30c32b35530fa82322230571513e02091671/crates/formats).
-The original files and their history remain there. Paths below are relative to `crates/formats/`.
+the private `tonewright/overtone` repository at `c06f30c32b35530fa82322230571513e02091671`.
+Contour contains the imported source needed to build the library. Paths below are relative to `crates/formats/`.
 
 | Source | Destination |
 | --- | --- |
@@ -22,10 +22,10 @@ the same revision. The workspace uses `GPL-3.0-or-later`. Dependencies retain th
 - Renamed Rust imports and packages, separated influence and pose operations from mesh decoding,
   formatted the sources and replaced references to host manuals with local documentation.
 - Shared the weld key between weight transfer and delta mush. The weights module re-exports the key.
-- Kept the original Tacet pin for the weld lookup and sculpt operations. The initial import briefly
+- Aligned the Tacet pin with the consumer for weld and sculpt operations. The initial import briefly
   used standard maps before restoring the `FxMap` type required by Overtone's transfer cache.
-- Adapted the [Cadenza dependency action](https://github.com/tonewright/cadenza/blob/6c57d292ddd0bea61741aa459cdee7e7ff82995f/.github/actions/inlay/action.yml)
-  for read-only access to Tacet during CI.
+- Early builds used the dependency action from `tonewright/cadenza` at
+  `6c57d292ddd0bea61741aa459cdee7e7ff82995f`. CI now fetches Tacet directly.
 - Used disjoint rows for the Jacobi rotation and direct array conversions on scalar targets.
   Added runnable math and skin examples and a test at the weld grid boundary.
 

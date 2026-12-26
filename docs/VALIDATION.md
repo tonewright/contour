@@ -1,6 +1,6 @@
 # Validating geometry
 
-**Status — built · 2026-12-25.** Applies to indexed triangle meshes passed to Contour.
+Use these checks for indexed triangle meshes before calling Contour.
 
 ## At an import boundary
 

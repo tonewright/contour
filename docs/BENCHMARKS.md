@@ -1,6 +1,6 @@
 # Geometry benchmark record
 
-**Status — record · 2026-12-25.** Release builds on a shared Windows x86-64 Intel Core i9-13900KF,
+Measured on 2026-12-25 using release builds on a shared Windows x86-64 Intel Core i9-13900KF,
 Rust 1.95.0. Baseline [ee23c0c](https://github.com/tonewright/contour/commit/ee23c0c95d93a7692081a8148b5bc6661da62195)
 and the reviewed implementation used the same [harness](../tools/measure/src/main.rs) and measurement lockfile.
 
@@ -10,7 +10,7 @@ Median microseconds per operation. Lower is faster. Compare each pair of columns
 The eight-worker run used process affinity mask `0x5555` and the single-worker run used `0x1000`.
 Worker count affects Rayon calls. Other differences between runs reflect CPU scheduling and system load.
 
-| Operation | Baseline, 8 | Current, 8 | Baseline, 1 | Current, 1 |
+| Operation | Baseline, 8 | Reviewed, 8 | Baseline, 1 | Reviewed, 1 |
 | --- | ---: | ---: | ---: | ---: |
 | Select 8 of 8 | 0.0248 | 0.0233 | 0.0399 | 0.0389 |
 | Pack 8 weights | 0.1479 | 0.0891 | 0.2186 | 0.1180 |
@@ -31,7 +31,7 @@ borrowed hits. It pays off only while the surface stays fixed.
 
 ## Reproduce
 
-From a checkout with the baseline commit available and access to Tacet, run the following.
+From a checkout with the baseline commit available, run the following.
 
 ```sh
 cargo run --release --locked --manifest-path tools/measure/Cargo.toml

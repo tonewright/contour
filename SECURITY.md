@@ -1,13 +1,20 @@
-# Security reporting
+# Report a security issue
 
-For a security issue in Contour, contact a Tonewright repository administrator privately through an
-existing team channel. If needed, contact a different organization owner. Keep sensitive details out
-of issues, pull requests, CI output and public discussions.
+This policy covers `main` and the latest release.
 
-Include the revision, Rust version, target architecture, affected function and observed impact.
-Prefer a minimal synthetic input. Remove model data, private paths, credentials and personal information.
-Maintainers can coordinate a fix, regression test and downstream updates privately.
+1. Open [Contour security](https://github.com/tonewright/contour/security) and select
+   **Report a vulnerability** if available.
+2. Include the revision, Rust version, target architecture, affected function and observed impact.
+   Supply a small synthetic example. Remove personal data, credentials, local paths and private meshes.
+3. If the reporting button is unavailable, contact a maintainer privately or
+   [request a private contact](https://github.com/tonewright/contour/issues/new?template=contact.md).
+   The request and your username are visible to everyone who can read the repository.
+   Leave the template unchanged and wait for a private channel before sharing details.
 
-Contour expects validated geometry. Consumers reading untrusted files should bound allocations and
-work, validate indices and slice sizes, and check numeric ranges before calling the library.
-See the [input contract](docs/BOUNDARIES.md).
+Keep sensitive information out of public issues, pull requests and CI output. Maintainers coordinate
+fixes, regression tests and downstream notifications privately.
+
+## Handling untrusted geometry
+
+Applications that read files should limit allocations, check lengths and indices, and validate
+numeric ranges before calling Contour. See [Validating geometry](docs/VALIDATION.md).

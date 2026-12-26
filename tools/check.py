@@ -19,6 +19,8 @@ def check_packages():
     )
     packages = json.loads(raw)["packages"]
     names = {p["name"] for p in packages}
+    expected = {"math", "skin", "sparse", "falloff", "sculpt", "weights", "delta-mush"}
+    require(names == {f"contour-{name}" for name in expected}, "Check the workspace package list")
     versions = {p["version"] for p in packages}
     require(len(versions) == 1, "Contour packages must agree on their workspace version")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -27,6 +29,8 @@ def check_packages():
         require(name in readme, f"{name} needs a README entry")
         require(package["license"] == "GPL-3.0-or-later", f"Check {name} license")
         require(package["publish"] == [], f"Check {name} publication setting")
+        require(package["repository"] == "https://github.com/tonewright/contour", f"Check {name} repository")
+        require(package["rust_version"] == "1.95", f"Check {name} minimum Rust version")
         for dep in package["dependencies"]:
             other = dep["name"]
             if name in {"contour-skin", "contour-math", "contour-falloff", "contour-sparse"}:
@@ -44,7 +48,7 @@ def check_packages():
 
 def check_docs():
     count = 0
-    for folder in [ROOT, ROOT / "docs", ROOT / ".github"]:
+    for folder in [ROOT, ROOT / "docs", ROOT / ".github", ROOT / ".github/ISSUE_TEMPLATE"]:
         for doc in folder.glob("*.md"):
             text = doc.read_text(encoding="utf-8")
             for link in re.findall(r"\]\(([^)]+)\)", text):
@@ -61,6 +65,18 @@ def check_docs():
     print(f"Checked {count} local documentation links")
 
 
+def check_sources():
+    for path in (ROOT / "crates").rglob("*.rs"):
+        header = path.read_text(encoding="utf-8").splitlines()[:5]
+        require("// SPDX-License-Identifier: GPL-3.0-or-later" in header, f"Missing license in {path}")
+    for path in (ROOT / ".github/workflows").glob("*.yml"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            step = re.match(r"\s*-?\s*uses:\s*(\S+)", line)
+            if step and not step[1].startswith("./"):
+                require(re.search(r"@[a-f0-9]{40}$", step[1]), f"Pin {step[1]} by commit in {path}")
+
+
 if __name__ == "__main__":
     check_packages()
+    check_sources()
     check_docs()

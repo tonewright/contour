@@ -7,7 +7,7 @@ unchanged. The input files stayed local and the tests wrote separate outputs.
 | Component | Revision |
 | --- | --- |
 | [Contour](https://github.com/tonewright/contour/tree/252a4d78dd2e2fcf6cb752945468e882178f96b4) | `252a4d78dd2e2fcf6cb752945468e882178f96b4` |
-| [Overtone source](https://github.com/tonewright/overtone/tree/c06f30c32b35530fa82322230571513e02091671) | `c06f30c32b35530fa82322230571513e02091671` |
+| Overtone source (private) | `c06f30c32b35530fa82322230571513e02091671` |
 | [Inlay 0.8](https://github.com/tonewright/inlay/tree/b55320047f39bf8844a760d6f5078b73ea56d224) | `b55320047f39bf8844a760d6f5078b73ea56d224` |
 
 ## Blender round trips

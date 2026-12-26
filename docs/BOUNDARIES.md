@@ -51,4 +51,4 @@ distances matter. None of these operations infers units.
 
 A grid cell is different from a radius test. Two close points across a cell boundary can stay separate.
 Point numbers follow traversal order. Use returned maps for key lookup and sort explicitly when exporting.
-See [next steps](../ROADMAP.md) before depending on surface defaults as stable API.
+The [roadmap](../ROADMAP.md) covers proposed controls for distances and influence counts.

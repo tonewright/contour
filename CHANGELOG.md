@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Release preparation
+
+- CI builds against public dependencies and verifies example code in a separate Cargo project.
+- Sculpting shares exact point IDs between brush and deformation operations. Repeated solves
+  reuse temporary buffers. Smoothing a full mesh skips the temporary selection mask.
+- Clarified distance tests, influence limits, rounding and input requirements in the Rust API.
+
 ### Integration
 
 - Aligned the Tacet revision with Overtone so incremental transfer can share its weld map.

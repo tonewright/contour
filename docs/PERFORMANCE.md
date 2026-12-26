@@ -1,6 +1,6 @@
 # Performance guide
 
-**Status — built · 2026-12-25.** Use the [benchmark record](BENCHMARKS.md) for timings
+Use the [benchmark record](BENCHMARKS.md) for timings
 and [workflows](WORKFLOWS.md) for cache lifetime.
 
 ## Common workloads
@@ -27,13 +27,16 @@ Construction still expands every supplied box, so use `Cells::points` when index
 
 A brush stores contiguous adjacency, edge lengths and a chain of original vertices for each
 coincident point. Each sample resets only touched distances and sorts the hit list by vertex ID.
-The priority queue and hit storage retain their high-water capacity. Building a new brush releases
-the old allocation when the old instance is dropped.
+The priority queue and hit storage retain their high-water capacity. Rebuild the brush when positions
+or triangle indices change.
 
-Whole-surface smoothing runs sequentially below 128 points. Above that threshold Rayon schedules
-the pass. Incremental smoothing limits splitting to batches of at least 64 points. Masked passes
+Whole-surface smoothing runs sequentially below 128 points. At 128 points or more, whole-surface and
+incremental smoothing use Rayon with at least 64 points per batch. Masked passes
 retain the larger threshold for copying selected rows. Intermediate updates read the previous
 pass so output is independent of worker scheduling.
+
+The deformation solver reuses two stretch buffers across ten smoothing passes. The local and
+global iterations also reuse the rotation, edge displacement and right-hand-side buffers.
 
 ## Measuring a change
 

@@ -1,20 +1,19 @@
-# Migration plan
+# Roadmap
 
-## First consumers
+## First release
 
-Overtone now uses Contour math and skin in its mesh adapter and Blender scene converter.
-The [production migration](https://github.com/tonewright/overtone/blob/0406d0520/docs/CONTOUR.md)
-keeps glTF storage in Inlay and game decoding, palettes and buffer validation in Overtone.
-The [Blender and library trials](docs/INTEROPERABILITY.md) cover the numerical boundary.
+- Verify that a separate Cargo project can build the documented examples from the release revision.
+- Run the full test matrix, review the dependency report and record differences from the
+  [benchmark baseline](docs/BENCHMARKS.md).
+- Follow the [release checklist](RELEASING.md) for the version, tag and release notes.
 
-Check the installed add-on through its open and save commands, including a model with shape keys
-and eight influences. Keep the decoded scene budget in the host and test oversized scenes.
+## Candidate API changes
 
-## Surface tools
+- Let callers specify the close-contact distance for seam transfer. Keep the current
+  [distance defaults](docs/BOUNDARIES.md#surface-defaults) for existing callers.
+- Evaluate alternative influence limits for surface operations. Compare peak memory, throughput
+  and packed results against the current eight-entry representation.
+- Add examples for incremental edits that split or merge welded points. Compare their output
+  with a complete rebuild to check invalidation rules.
 
-- Compare representative weld, transfer, sculpt and deformation results and timings. Include seams,
-  disconnected pieces and large meshes. Verify incremental transfer after a weld changes.
-- Give consumers control over influence capacity and distance tolerances where required. Preserve
-  the existing defaults with regression tests.
-- Move each consumer to its tested revision independently. Remove duplicate source in Overtone only
-  after the last caller has moved. Keep Timbre and Overtone Plan orchestration in their own applications.
+These are proposals. See the [changelog](CHANGELOG.md) for implemented changes.
