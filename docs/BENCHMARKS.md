@@ -38,8 +38,10 @@ cargo run --release --locked --manifest-path tools/measure/Cargo.toml
 python tools/compare.py
 ```
 
-The first command measures the working checkout. The second builds both revisions, alternates
-which runs first over five trials and saves individual timings to `target/measurements/`.
+The first command measures the working checkout. The second takes the library code from each
+revision and uses the current workspace manifest, toolchain, harness and measurement lockfile
+for both. This isolates code changes from dependency updates. It alternates which build runs
+first over five trials and saves individual timings to `target/measurements/`.
 It defaults to eight Rayon workers. Set `RAYON_NUM_THREADS=1` for the second configuration.
 Set CPU affinity externally if needed. The script leaves machine scheduling policy unchanged.
 

@@ -49,7 +49,7 @@ cargo clippy --locked --manifest-path tools/measure/Cargo.toml --all-targets -- 
 python tools/compare.py
 ```
 
-See the [benchmark record](docs/BENCHMARKS.md) for prerequisites. Set `CONTOUR_CASES=10000`
+The comparison needs Git history back to [the extraction baseline](docs/BENCHMARKS.md). Set `CONTOUR_CASES=10000`
 to extend the generated rotation sweep. CI runs that sweep on scheduled and manual builds.
 Pull requests and pushes to `main` run on Windows, macOS and Linux (x64 and ARM64).
 Linux x64 also runs the optimized test suite. Linux jobs save coverage and timing artifacts.

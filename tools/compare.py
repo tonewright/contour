@@ -30,8 +30,10 @@ def compare():
     results = {}
     with tempfile.TemporaryDirectory(dir=OUTPUT) as tmp:
         old = Path(tmp)
-        archive = subprocess.check_output(["git", "archive", "--format=zip", BASE, "crates",
-                                           "Cargo.toml", "rust-toolchain.toml"], cwd=ROOT)
+        # Compare library code under identical dependency pins, even after a Tacet update.
+        archive = subprocess.check_output(["git", "archive", "--format=zip", BASE, "crates"], cwd=ROOT)
+        for name in ("Cargo.toml", "rust-toolchain.toml"):
+            shutil.copyfile(ROOT / name, old / name)
         with zipfile.ZipFile(io.BytesIO(archive)) as files:
             files.extractall(old)
         shutil.copytree(ROOT / "tools/measure", old / "tools/measure", ignore=shutil.ignore_patterns("target"))

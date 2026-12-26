@@ -73,6 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: cargo fmt --manifest-path tools/measure/Cargo.toml -- --check
       - run: cargo clippy --locked --manifest-path tools/measure/Cargo.toml --all-targets -- -D warnings
       - name: Record synthetic benchmark medians
@@ -80,7 +81,7 @@ jobs:
           mkdir -p target
           rustc -vV > target/environment.txt
           lscpu >> target/environment.txt
-          cargo run --locked --release --manifest-path tools/measure/Cargo.toml > target/timings.txt
+          python3 tools/compare.py > target/timings.txt
           cat target/timings.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -89,6 +90,7 @@ jobs:
           path: |
             target/environment.txt
             target/timings.txt
+            target/measurements/*.txt
 
   dependencies:
     runs-on: ubuntu-24.04

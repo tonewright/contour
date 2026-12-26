@@ -17,7 +17,7 @@ Add the crates you need to `Cargo.toml`. This example pins a tested snapshot.
 
 ```toml
 [dependencies]
-contour-skin = { git = "https://github.com/tonewright/contour", rev = "5c1060851b41883cb73b89d4a93c82c1dde4cb13" }
+contour-skin = { git = "https://github.com/tonewright/contour", rev = "6707ce8b314c61ce00a352901ce2e93f23624fb7" }
 ```
 
 ## Keep the two strongest bones
