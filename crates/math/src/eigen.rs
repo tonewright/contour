@@ -22,15 +22,19 @@ pub fn largest_eigenvalue(a: &Mat3) -> f64 {
 
 /// Eigenvalues of a symmetric matrix, largest first, and their unit eigenvectors, by cyclic Jacobi rotations.
 pub fn symmetric_eigen(a: &Mat3) -> ([f64; 3], [Vec3; 3]) {
+    const MAX_JACOBI_SWEEPS: usize = 64;
+    const OFF_DIAGONAL_TOLERANCE_SQUARED: f64 = 1e-30;
+    const MIN_PIVOT: f64 = 1e-300;
+
     let mut a = *a;
     let mut v = IDENTITY3;
-    for _ in 0..64 {
+    for _ in 0..MAX_JACOBI_SWEEPS {
         let off = a[0][1] * a[0][1] + a[0][2] * a[0][2] + a[1][2] * a[1][2];
-        if off < 1e-30 {
+        if off < OFF_DIAGONAL_TOLERANCE_SQUARED {
             break;
         }
         for (p, q) in [(0, 1), (0, 2), (1, 2)] {
-            if a[p][q].abs() < 1e-300 {
+            if a[p][q].abs() < MIN_PIVOT {
                 continue;
             }
             let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);

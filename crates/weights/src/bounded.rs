@@ -10,6 +10,9 @@ use contour_math::Vec3;
 use rayon::prelude::*;
 use std::fmt;
 
+const MIN_PARALLEL_ROWS: usize = 512;
+const MIN_ROWS_PER_TASK: usize = 256;
+
 /// A caller-supplied boundary pair within the contact radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
@@ -232,10 +235,14 @@ impl Stencil {
                         *sum = (1. - strength) * old + strength * (*sum / row.neighbours.len() as f64);
                     }
                 };
-                if self.rows.len() < 512 {
+                if self.rows.len() < MIN_PARALLEL_ROWS {
                     self.rows.iter().zip(next.chunks_exact_mut(channels)).for_each(step);
                 } else {
-                    self.rows.par_iter().zip(next.par_chunks_exact_mut(channels)).with_min_len(256).for_each(step);
+                    self.rows
+                        .par_iter()
+                        .zip(next.par_chunks_exact_mut(channels))
+                        .with_min_len(MIN_ROWS_PER_TASK)
+                        .for_each(step);
                 }
                 for (row, data) in self.rows.iter().zip(next.chunks_exact(channels)) {
                     values[range(row.vertex)].copy_from_slice(data);

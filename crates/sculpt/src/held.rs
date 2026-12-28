@@ -10,6 +10,13 @@ use crate::{Turn, Vec3};
 
 // Average stretch across neighbouring vertices to prevent sharp bends at bone boundaries.
 const SMOOTHED: usize = 10;
+const MIN_DOUBLE_AREA: f64 = 1e-30;
+const COTANGENT_REGULARIZATION: f64 = 1e-6;
+const MIN_PULL: f64 = 1e-6;
+const MIN_DEGREE: f64 = 1e-6;
+
+// Split the half-cotangent weight across three vertex rotations.
+const COTANGENT_DIVISOR: f64 = 6.0;
 
 /// Iteration settings for as-rigid-as-possible deformation.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,8 +70,8 @@ pub fn held(
     let edge = |n: [usize; 3], k: usize| {
         let (a, b, o) = (n[k], n[(k + 1) % 3], n[(k + 2) % 3]);
         let (u, v) = (sub(p[a], p[o]), sub(p[b], p[o]));
-        let cot = (dot(u, v) / length(cross(u, v)).max(1e-30)).max(0.0) + 1e-6;
-        n.map(|cell| (cell, a, b, cot / 6.0))
+        let cot = (dot(u, v) / length(cross(u, v)).max(MIN_DOUBLE_AREA)).max(0.0) + COTANGENT_REGULARIZATION;
+        n.map(|cell| (cell, a, b, cot / COTANGENT_DIVISOR))
     };
     let corners: Vec<[usize; 3]> = indices
         .as_chunks::<3>()
@@ -75,7 +82,8 @@ pub fn held(
         .collect();
     let mut terms: Vec<(usize, usize, usize, f64)> =
         corners.par_iter().flat_map_iter(|&n| (0..3).flat_map(move |k| edge(n, k))).collect();
-    let typical = if tied.is_empty() { 1.0 } else { typical(terms.iter().map(|t| t.3 * 6.0).collect()) };
+    // Recover full cotangents before taking the median for ties.
+    let typical = if tied.is_empty() { 1.0 } else { typical(terms.iter().map(|t| t.3 * COTANGENT_DIVISOR).collect()) };
     for &(a, b) in tied {
         let (a, b) = (node_of[a], node_of[b]);
         if a != b {
@@ -121,8 +129,8 @@ pub fn held(
     }
     let pull: Vec<f64> = (0..count)
         .map(|i| {
-            members[i].iter().map(|&v| pulled.get(v).copied().unwrap_or(0.0)).fold(0.0, f64::max).max(1e-6)
-                * degree[i].max(1e-6)
+            members[i].iter().map(|&v| pulled.get(v).copied().unwrap_or(0.0)).fold(0.0, f64::max).max(MIN_PULL)
+                * degree[i].max(MIN_DEGREE)
         })
         .collect();
     let mut lower: Vec<(usize, usize, f64)> = (0..count).map(|i| (i, i, degree[i] + pull[i])).collect();
