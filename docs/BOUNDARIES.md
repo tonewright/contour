@@ -57,7 +57,10 @@ The [roadmap](../ROADMAP.md) covers proposed controls for distances and influenc
 
 Use `contour_weights::bounded` when coincident vertices can belong to unrelated surfaces.
 Supply candidate pairs and a component predicate. The inclusive radius uses position units.
-Results retain input indices, order, orientation and duplicates. Zero accepts exact coincidence.
+The calculation adds the largest squared component last so permuting axes preserves the result.
+It rescales extreme lengths by powers of two. The comparison uses the computed distance
+without an added tolerance. Zero accepts exact coincidence.
+Results retain input indices, order, orientation and duplicates.
 The caller reviews these distances before deciding which points may share values.
 
 `Stencil` treats approved seam links as transitive equality constraints. With positive strength

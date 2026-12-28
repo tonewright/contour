@@ -18,6 +18,49 @@ fn only_eligible_listed_pairs_match_even_at_zero_distance() {
     assert!(contacts(&positions, &candidates, 1., |_, _| false).unwrap().is_empty());
 }
 
+fn check_cutoff(offset: [f64; 3], radius: f64) {
+    let at = |r| contacts(&[[0.; 3], offset], &[(0, 1)], r, |_, _| true).unwrap();
+    let expected = [Contact { vertices: (0, 1), distance: radius }];
+    assert_eq!(at(radius), expected, "{offset:?}");
+    assert!(at(radius.next_down()).is_empty(), "{offset:?}");
+    assert_eq!(at(radius.next_up()), expected, "{offset:?}");
+}
+
+#[test]
+fn diagonal_cutoffs_are_inclusive_in_every_axis_order() {
+    // With unequal decimal components, adding the largest square first changes the last bit.
+    let radius = contour_math::norm([0.1, 0.1, 0.3]);
+    for offset in [[0.1, 0.1, 0.3], [0.1, 0.3, 0.1], [0.3, 0.1, 0.1]] {
+        check_cutoff(offset, radius);
+    }
+
+    // Integer lengths scaled by a power of two have exact binary cutoffs.
+    const UNIT: f64 = 1. / 16_384.;
+    for x in 1..=64 {
+        for y in x..=64 {
+            for z in 1..=64 {
+                let squared = x * x + y * y + z * z;
+                let r = f64::from(squared).sqrt();
+                if r.fract() == 0. {
+                    let [a, b, c] = [x, y, z].map(|v| f64::from(v) * UNIT);
+                    for offset in [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]] {
+                        check_cutoff(offset, r * UNIT);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn contact_distance_preserves_extreme_scales() {
+    for unit in [f64::from_bits(1), f64::MIN_POSITIVE, 1., 2.0_f64.powi(1021)] {
+        check_cutoff([2. * unit, -2. * unit, unit], 3. * unit);
+    }
+    let extremes = [[f64::MAX; 3], [-f64::MAX; 3]];
+    assert!(contacts(&extremes, &[(0, 1)], f64::MAX, |_, _| true).unwrap().is_empty());
+}
+
 #[test]
 fn diagnostics_identify_the_bad_vertex_or_parameter() {
     for (error, detail) in [

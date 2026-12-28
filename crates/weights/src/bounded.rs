@@ -6,7 +6,7 @@
 //! Vertex IDs always refer to the original input. Positions alone never create a link.
 //! See the `bounded` example for a complete transfer between split vertices.
 
-use contour_math::Vec3;
+use contour_math::{norm, scale, sub, Vec3};
 use rayon::prelude::*;
 use std::fmt;
 
@@ -63,11 +63,35 @@ fn endpoints((a, b): (usize, usize), count: usize) -> Result<(), Error> {
     Ok(())
 }
 
+fn contact_distance(mut delta: Vec3) -> f64 {
+    // Add the largest square last so axis order cannot change the sum.
+    for i in 0..2 {
+        if delta[i].abs() > delta[2].abs() {
+            delta.swap(i, 2);
+        }
+    }
+    let largest = delta[2].abs();
+    if largest == 0. {
+        return 0.;
+    }
+    // Rescale by an exact power of two only when squaring risks underflow or overflow.
+    if largest < f64::MIN_POSITIVE.sqrt() {
+        return norm(scale(delta, 1. / f64::MIN_POSITIVE)) * f64::MIN_POSITIVE;
+    }
+    let distance = norm(delta);
+    if distance.is_infinite() {
+        return norm(scale(delta, f64::MIN_POSITIVE)) / f64::MIN_POSITIVE;
+    }
+    distance
+}
+
 /// Measure candidate boundary pairs without changing any weights.
 ///
 /// Supply positions and `distance` in the same units (metres for metre-space meshes).
 /// `eligible` decides whether a pair may cross the caller's region or component barriers.
-/// The cutoff is inclusive. Zero accepts only coincident positions. Self-pairs are ignored.
+/// The cutoff includes equality with the computed distance, with no added tolerance.
+/// Axis permutations give the same distance. Zero accepts only coincident positions.
+/// Self-pairs are ignored.
 /// Results retain candidate order, orientation and duplicates. Review them before passing
 /// approved links to [`Stencil::new`]. No other vertices are considered.
 ///
@@ -92,8 +116,7 @@ pub fn contacts(
                 return Err(Error::Position(v));
             }
         }
-        let [x, y, z] = contour_math::sub(positions[a], positions[b]);
-        let gap = x.hypot(y).hypot(z);
+        let gap = contact_distance(sub(positions[a], positions[b]));
         if gap <= distance {
             hits.push(Contact { vertices: (a, b), distance: gap });
         }
