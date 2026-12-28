@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1100 310" width="1100" height="310" role="img" aria-labelledby="title description">
+  <title id="title">Smoothing one bone's weights across a split seam</title>
+  <desc id="description">Before smoothing, the left vertices have zero weight and the right vertices have full weight.
+    After one pass the six weights are 0, 25, 50, 50, 75 and 100 percent. The two middle vertices share a position.</desc>
+  <defs>
+    <linearGradient id="low">
+      <stop stop-color="#538df5"/>
+      <stop offset=".5" stop-color="#50bad2"/>
+      <stop offset="1" stop-color="#68d5ac"/>
+    </linearGradient>
+    <linearGradient id="high">
+      <stop stop-color="#68d5ac"/>
+      <stop offset=".5" stop-color="#b9d778"/>
+      <stop offset="1" stop-color="#f8c46b"/>
+    </linearGradient>
+    <g id="left">
+      <path d="M16 112L108 76 200 93 184 145 168 197 76 180 -16 216 0 164Z" fill-opacity=".54"/>
+      <path d="M16 112L108 76 200 93 184 145 92 128 0 164Z" fill-opacity=".27"/>
+    </g>
+    <g id="right">
+      <path d="M262 93L354 130 446 100 430 152 414 204 322 234 230 197 246 145Z" fill-opacity=".54"/>
+      <path d="M262 93L354 130 446 100 430 152 338 182 246 145Z" fill-opacity=".27"/>
+    </g>
+    <g id="mesh" fill="none">
+      <path d="M16 112L108 76 200 93 168 197 76 180 -16 216Z M262 93L354 130 446 100 414 204 322 234 230 197Z
+               M108 76L76 180 M354 130L322 234 M16 112L92 128 200 93 M-16 216L92 128 168 197
+               M262 93L338 182 446 100 M230 197L338 182 414 204"
+            stroke="#eff6ff" stroke-opacity=".42" stroke-width="1.5"/>
+      <path d="M0 164L92 128 184 145 M246 145L338 182 430 152" stroke="#fff" stroke-width="3"/>
+      <path d="M184 145H246" stroke="#fff" stroke-dasharray="5 5" stroke-width="2.5"/>
+      <path d="M0 177V250 M92 141V250 M184 158V250 M246 158V250 M338 195V250 M430 165V250"
+            stroke="#f4f8ff" stroke-dasharray="2 5" stroke-opacity=".55" stroke-width="1.5"/>
+      <g stroke="#fff" stroke-width="3">
+        <rect x="-7" y="157" width="14" height="14" fill="#538df5"/>
+        <rect x="423" y="145" width="14" height="14" fill="#f8c46b"/>
+      </g>
+    </g>
+    <circle id="point" r="8" stroke="#fff" stroke-width="3"/>
+  </defs>
+
+  <rect width="1100" height="310" rx="14" fill="#161920"/>
+  <path d="M550 28V282" stroke="#393f49"/>
+  <g font-family="system-ui, sans-serif" fill="#f6f7fa">
+    <g transform="translate(60 0)">
+      <text y="44" font-size="25" font-weight="600">Before</text>
+      <use xlink:href="#left" fill="#538df5"/>
+      <use xlink:href="#right" fill="#f8c46b"/>
+      <use xlink:href="#mesh"/>
+      <use xlink:href="#point" x="92" y="128" fill="#538df5"/>
+      <use xlink:href="#point" x="184" y="145" fill="#538df5"/>
+      <use xlink:href="#point" x="246" y="145" fill="#f8c46b"/>
+      <use xlink:href="#point" x="338" y="182" fill="#f8c46b"/>
+      <g text-anchor="middle" font-size="21" font-weight="600">
+        <text y="279">0%</text><text x="92" y="279">0%</text><text x="184" y="279">0%</text>
+        <text x="246" y="279">100%</text><text x="338" y="279">100%</text><text x="430" y="279">100%</text>
+      </g>
+    </g>
+    <g transform="translate(610 0)">
+      <text y="44" font-size="25" font-weight="600">After one pass</text>
+      <use xlink:href="#left" fill="url(#low)"/>
+      <use xlink:href="#right" fill="url(#high)"/>
+      <use xlink:href="#mesh"/>
+      <use xlink:href="#point" x="92" y="128" fill="#50bad2"/>
+      <use xlink:href="#point" x="184" y="145" fill="#68d5ac"/>
+      <use xlink:href="#point" x="246" y="145" fill="#68d5ac"/>
+      <use xlink:href="#point" x="338" y="182" fill="#b9d778"/>
+      <g text-anchor="middle" font-size="21" font-weight="600">
+        <text y="279">0%</text><text x="92" y="279">25%</text><text x="184" y="279">50%</text>
+        <text x="246" y="279">50%</text><text x="338" y="279">75%</text><text x="430" y="279">100%</text>
+      </g>
+    </g>
+  </g>
+</svg>
