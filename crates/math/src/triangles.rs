@@ -6,7 +6,9 @@
 use crate::{closest, dot, sub, Vec3};
 
 const ACROSS: f64 = 64.0;
+const MIN_TRIANGLE_WIDTH: f64 = 1e-6;
 const LEAF: usize = 4;
+// Median splits need at most 32 levels for u32 indices, with one pending sibling per level.
 const DEPTH: usize = 64;
 
 #[derive(Debug, Clone)]
@@ -116,6 +118,7 @@ impl Triangles {
             }
         }
         let count = widths.len();
+        // Use unit scale when no triangle has positive width.
         let median = if count == 0 { 1.0 } else { *widths.select_nth_unstable_by(count / 2, f64::total_cmp).1 };
         drop(widths);
         let mut nodes = Vec::with_capacity(order.len());
@@ -123,7 +126,7 @@ impl Triangles {
             grown(&mut nodes, &mut order, 0, &corners);
         }
         let extent = nodes.first().map_or(0.0, |root| sub(root.high, root.low).into_iter().fold(0.0, f64::max));
-        let width = median.max(extent / ACROSS).max(1e-6);
+        let width = median.max(extent / ACROSS).max(MIN_TRIANGLE_WIDTH);
         Triangles { corners, width, nodes, order }
     }
 

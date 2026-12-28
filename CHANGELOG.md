@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 — 2026-12-28
+
+### Explicit contacts and smoothing
+
+- `contour_weights::bounded::contacts` measures eligible boundary pairs and returns
+  original indices and distances in input order. The inclusive cutoff uses position
+  units and gives the same result under axis permutations. Zero requires coincidence.
+- `bounded::Stencil` smooths caller-sized scalar channels over explicit edges and
+  approved split vertices. Fixed neighbours contribute without changing. Zero strength
+  or zero iterations leaves every row intact. The caller handles pruning and normalization.
+  See the [example](crates/weights/examples/bounded.rs) and [input checks](docs/VALIDATION.md#explicit-contacts-and-smoothing).
+
+### Upgrading from 0.1.0
+
+- All seven crates still require Rust 1.95. Existing signatures, weld rules, seam
+  thresholds and inline influence limits are unchanged.
+- Update direct and transitive Contour dependencies together and check `cargo tree -d`.
+  `fx-hash` moved from Tacet 0.2.0 to 0.2.1. Consumers storing the `FxMap` returned by
+  `weld::Shape::of` should use the [same Tacet revision](docs/DEPENDENCIES.md).
+
 ## 0.1.0 — 2026-12-26
 
 This is the first Git release. All seven crates require Rust 1.95 or later and use

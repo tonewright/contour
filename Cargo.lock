@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "contour-delta-mush"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "contour-falloff",
  "contour-math",
@@ -13,15 +13,15 @@ dependencies = [
 
 [[package]]
 name = "contour-falloff"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "contour-math"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "contour-sculpt"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "contour-falloff",
  "contour-math",
@@ -33,15 +33,15 @@ dependencies = [
 
 [[package]]
 name = "contour-skin"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "contour-sparse"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "contour-weights"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "contour-math",
  "contour-skin",

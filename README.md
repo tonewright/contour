@@ -10,7 +10,7 @@ handles file formats, coordinate conversion and the mapping between vertices and
 
 ## Install
 
-Contour 0.1.0 requires Rust 1.95 or later. All seven crates are distributed through Git.
+Contour requires Rust 1.95 or later. All seven crates are distributed through Git.
 The API is experimental. Use the same revision for every Contour crate in `Cargo.toml`.
 
 This example pins [Contour 0.1.0](https://github.com/tonewright/contour/releases/tag/v0.1.0).
@@ -43,6 +43,19 @@ For an example that projects a point onto a triangle and applies a pose, run
 
 ```sh
 cargo run --locked -p contour-weights --example transfer
+```
+
+## Smooth a split seam
+
+Use `weld::smooth` when nearby vertices should share a point on the weld grid.
+Use `bounded::Stencil` (0.2.0) when you need explicit seam pairs, fixed boundaries
+or more than eight influences. The [bounded example](crates/weights/examples/bounded.rs)
+keeps a coincident panel separate and measures loss only when the caller limits 32 IDs to eight.
+
+From a checkout containing 0.2.0, run
+
+```sh
+cargo run --locked -p contour-weights --example bounded
 ```
 
 ## Choose a crate

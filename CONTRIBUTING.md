@@ -19,6 +19,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 cargo run --locked -p contour-weights --example transfer
+cargo run --locked -p contour-weights --example bounded
 python tools/check.py
 python tools/consumer.py
 ```
@@ -47,8 +48,10 @@ cargo test --locked --release --workspace
 cargo fmt --manifest-path tools/measure/Cargo.toml -- --check
 cargo clippy --locked --manifest-path tools/measure/Cargo.toml --all-targets -- -D warnings
 python tools/compare.py
+cargo run --release --locked --manifest-path tools/measure/Cargo.toml --example bounded
 ```
 
+Run the bounded benchmark with `RAYON_NUM_THREADS` set to 1 and 8.
 The comparison needs Git history back to [the extraction baseline](docs/BENCHMARKS.md). Set `CONTOUR_CASES=10000`
 to extend the generated rotation sweep. CI runs that sweep on scheduled and manual builds.
 Pull requests and pushes to `main` run on Windows, macOS and Linux (x64 and ARM64).

@@ -5,6 +5,11 @@
 
 use crate::{cross, dot, mat_mul, mat_vec, scale, sub, transpose, unit, Mat3, Vec3};
 
+const AXIS_ALIGNMENT_LIMIT: f64 = 0.9;
+const ANTIPARALLEL_TOLERANCE: f64 = 1e-9;
+const SLERP_LINEAR_THRESHOLD: f64 = 0.9995;
+const MIN_TWIST_NORM: f64 = 1e-9;
+
 /// Unit quaternion in `[w, x, y, z]` order.
 pub type Quat = [f64; 4];
 
@@ -86,7 +91,7 @@ pub fn nearest(m: &Mat3) -> Option<Mat3> {
     let (v0, v1) = (v[0], v[1]);
     let u0 = unit(mat_vec(m, v0))?;
     let along = mat_vec(m, v1);
-    let side = if u0[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    let side = if u0[0].abs() < AXIS_ALIGNMENT_LIMIT { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
     let u1 = unit(sub(along, scale(u0, dot(along, u0)))).or_else(|| unit(cross(u0, side)))?;
     let (v2, u2) = (cross(v0, v1), cross(u0, u1));
     Some(std::array::from_fn(|i| std::array::from_fn(|j| u0[i] * v0[j] + u1[i] * v1[j] + u2[i] * v2[j])))
@@ -102,8 +107,8 @@ pub fn around(axis: Vec3, angle: f64) -> Quat {
 pub fn between(a: Vec3, b: Vec3) -> Quat {
     let (Some(a), Some(b)) = (unit(a), unit(b)) else { return NO_TURN };
     let d = dot(a, b);
-    if d < -1.0 + 1e-9 {
-        let side = if a[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    if d < -1.0 + ANTIPARALLEL_TOLERANCE {
+        let side = if a[0].abs() < AXIS_ALIGNMENT_LIMIT { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
         let axis = unit(cross(a, side)).unwrap_or([0.0, 0.0, 1.0]);
         return [0.0, axis[0], axis[1], axis[2]];
     }
@@ -114,7 +119,7 @@ pub fn between(a: Vec3, b: Vec3) -> Quat {
 /// The matrix of `between`, for an `a` and a `b` already of unit length.
 pub fn turning(a: Vec3, b: Vec3) -> Mat3 {
     let d = dot(a, b);
-    if d < -1.0 + 1e-9 {
+    if d < -1.0 + ANTIPARALLEL_TOLERANCE {
         return to_matrix(between(a, b));
     }
     let c = cross(a, b);
@@ -134,7 +139,7 @@ pub fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
         b = b.map(|c| -c);
         d = -d;
     }
-    if d > 0.9995 {
+    if d > SLERP_LINEAR_THRESHOLD {
         return normalised([0, 1, 2, 3].map(|i| a[i] + t * (b[i] - a[i])));
     }
     let theta = d.min(1.0).acos();
@@ -155,7 +160,7 @@ pub fn swing(q: Quat, axis: Vec3) -> Quat {
     let along = scale(a, dot([q[1], q[2], q[3]], a));
     let twist = [q[0], along[0], along[1], along[2]];
     let n = (twist.iter().map(|c| c * c).sum::<f64>()).sqrt();
-    if n < 1e-9 {
+    if n < MIN_TWIST_NORM {
         return q;
     }
     mul(q, conjugate(twist.map(|c| c / n)))

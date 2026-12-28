@@ -152,5 +152,6 @@ fn merged(width: usize, rows: usize, zeros: usize, above: usize, beyond: usize, 
 fn relaxed((width, rows, zeros): (usize, usize, usize), (above, beyond, zeros_above): (usize, usize, usize)) -> bool {
     let wide = width + above;
     let share = merged(width, rows, zeros, above, beyond, zeros_above) as f64 / entries(wide, beyond) as f64;
+    // Wider supernodes need a lower fraction of extra zeros to justify merging.
     wide <= 4 || (wide <= 16 && share < 0.8) || (wide <= 48 && share < 0.1) || share < 0.05
 }

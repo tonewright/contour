@@ -9,6 +9,7 @@ pub fn counts(w: f64) -> bool {
 }
 
 const SORT_THRESHOLD: usize = 32;
+const INLINE_PARTS: usize = 8;
 
 /// Merge duplicate bones, retain the `keep` largest weights and normalize them into `out`.
 /// Lower bone IDs win ties at the cutoff. Survivors retain first encounter order.
@@ -92,8 +93,8 @@ pub fn bytes<B>(kept: &[(B, f64)], out: &mut [u8]) {
         return;
     }
     let part = |k: usize| if counts(kept[k].1) { (kept[k].1 / sum * FIXED).round() as u64 } else { 0 };
-    if kept.len() <= 8 {
-        let mut parts = [0; 8];
+    if kept.len() <= INLINE_PARTS {
+        let mut parts = [0; INLINE_PARTS];
         for (k, v) in parts[..kept.len()].iter_mut().enumerate() {
             *v = part(k);
         }
@@ -123,6 +124,7 @@ fn shares_of(n: usize, part: impl Fn(usize) -> u64, out: &mut [u8]) {
     }
     let mut given = 0i64;
     for (k, o) in out[..n].iter_mut().enumerate() {
+        // Doubling 255 and the denominator lets us round halves up with integers.
         *o = ((510 * u128::from(part(k)) + total) / (2 * total)) as u8;
         given += i64::from(*o);
     }

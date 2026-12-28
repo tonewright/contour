@@ -23,6 +23,44 @@ three units then lifts the point by one unit.
   with three so the measured loss is complete.
 - Reuse the output vector across vertices. Quantize once at the destination boundary.
 
+## Find a competing surface
+
+`Surface::under` reports facing on the chosen projection. For the nearest eligible face, pass
+the eligibility test to `Triangles::nearest`. For a competitor, repeat the query excluding
+the winning region. Both results include the original triangle ID, distance and barycentric
+shares. Ties prefer the lower original ID. Handle `None` independently for each query.
+
+```rust
+use contour_math::triangles::Triangles;
+
+let face = |z| [[0., 0., z], [1., 0., z], [0., 1., z]];
+let tree = Triangles::new(vec![face(0.), face(0.125), face(0.25)]);
+let regions = [0, 1, 2];
+let p = [0.25, 0.25, 0.];
+let eligible = |i, _| i != 0;
+let first = tree.nearest(p, 0.25, eligible).unwrap();
+let other = tree.nearest(p, 0.25, |i, b| eligible(i, b) && regions[i] != regions[first.triangle]).unwrap();
+assert_eq!((first.triangle, other.triangle), (1, 2));
+```
+
+## Smooth approved split vertices
+
+Run the [bounded example](../crates/weights/examples/bounded.rs) from this checkout.
+
+```sh
+cargo run --locked -p contour-weights --example bounded
+```
+
+The example uses metres. Two split corners pass the 0.001 m contact test. A coincident
+third corner belongs to an excluded component. Review the contacts and pass only approved
+links to the [stencil](BOUNDARIES.md#explicit-seam-links). Two fixed neighbours contribute
+without changing. Each of the 32 sparse IDs gets its own scalar pass. A missing entry
+contributes zero. All 32 survive until the caller requests eight with `heaviest`, which
+reports a discarded fraction of 0.75.
+
+For larger workloads, pack several IDs at once in vertex-major order. Process all blocks
+before pruning. A row-local slot number can refer to different IDs on adjacent vertices.
+
 ## Sample an interactive brush
 
 ```rust
@@ -45,6 +83,7 @@ connectivity. For a single stroke, `contour_sculpt::falloff` returns an owned ve
 | Prepared value | Reuse while | Rebuild when |
 | --- | --- | --- |
 | `Triangles` or `Near` | Positions and source indices stay fixed | A point moves or input order changes |
+| `bounded::Stencil` | Only values or channel count change | Edit flags, edges or approved seam links change |
 | `weld::Shape` | Vertex membership and edge connectivity stay fixed | A weld splits, merges or a triangle changes |
 | `Cholesky` | Matrix coefficients stay fixed | A constraint or coefficient changes |
 | `contour_delta_mush::Surface` | Welds, triangles and smoothing system stay fixed | The reference scale, topology or smoothing reach changes |

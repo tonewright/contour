@@ -14,6 +14,7 @@ pub struct Cells {
 }
 
 const DENSE_PER_FILING: usize = 4;
+const DENSE_CELL_ALLOWANCE: usize = 64;
 
 impl Cells {
     /// Index each input box in every cell between its low and high keys, inclusive.
@@ -38,7 +39,7 @@ impl Cells {
         let across: [usize; 3] =
             std::array::from_fn(|a| if filed.is_empty() { 0 } else { along(a).unwrap_or(usize::MAX) });
         let cells = across.iter().try_fold(1usize, |n, &a| n.checked_mul(a));
-        match cells.filter(|&n| n <= DENSE_PER_FILING * filed.len() + 64) {
+        match cells.filter(|&n| n <= DENSE_PER_FILING * filed.len() + DENSE_CELL_ALLOWANCE) {
             Some(cells) => {
                 let mut starts = vec![0u32; cells + 1];
                 let at = |k: [i64; 3]| {

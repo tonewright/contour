@@ -5,8 +5,8 @@ for the verification process.
 
 ## Candidate API changes
 
-- Let callers specify the close-contact distance for seam transfer. Keep the current
-  [distance defaults](docs/BOUNDARIES.md#surface-defaults) for existing callers.
+- Evaluate a configurable close-contact distance for `seam::touches` triangle projections.
+  [Explicit vertex pairs](docs/WORKFLOWS.md#smooth-approved-split-vertices) already accept a radius.
 - Evaluate alternative influence limits for surface operations. Compare peak memory, throughput
   and packed results against the current eight-entry representation.
 - Add examples for incremental edits that split or merge welded points. Compare their output

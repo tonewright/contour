@@ -52,3 +52,23 @@ distances matter. None of these operations infers units.
 A grid cell is different from a radius test. Two close points across a cell boundary can stay separate.
 Point numbers follow traversal order. Use returned maps for key lookup and sort explicitly when exporting.
 The [roadmap](../ROADMAP.md) covers proposed controls for distances and influence counts.
+
+## Explicit seam links
+
+Use `contour_weights::bounded` when coincident vertices can belong to unrelated surfaces.
+Supply candidate pairs and a component predicate. The inclusive radius uses position units.
+The calculation adds the largest squared component last so permuting axes preserves the result.
+It rescales extreme lengths by powers of two. The comparison uses the computed distance
+without an added tolerance. Zero accepts exact coincidence.
+Results retain input indices, order, orientation and duplicates.
+The caller reviews these distances before deciding which points may share values.
+
+`Stencil` treats approved seam links as transitive equality constraints. With positive strength
+and at least one iteration it first averages each group in ascending vertex order. Then each
+step blends the previous value with the mean of distinct adjacent groups, in order of lowest
+vertex index. Strength is the fraction of that mean. A fixed endpoint contributes through
+ordinary edges. Omit an edge to block that contribution. Fixed rows and isolated unlinked rows
+stay bitwise unchanged. Zero iterations or zero strength also skip the initial seam average.
+
+Channels have no built-in limit. Use a consistent channel ID per column across vertices.
+The caller owns pruning, normalization and loss accounting.

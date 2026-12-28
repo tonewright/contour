@@ -20,7 +20,7 @@ fn measure<T>(name: &str, loops: usize, mut run: impl FnMut() -> T) {
         *time = start.elapsed().as_secs_f64() * 1e6 / loops as f64;
     }
     samples.sort_by(f64::total_cmp);
-    println!("{name:25} {:12.4} us", samples[5]);
+    println!("{name:25} {:12.4} us", samples[samples.len() / 2]);
 }
 
 fn grid(side: u32) -> (Vec<Vec3>, Vec<u32>) {

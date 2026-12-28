@@ -172,6 +172,7 @@ fn joined(next: &[Vec<usize>]) -> Vec<Vec<usize>> {
 
 // Below this threshold, scheduling a parallel fill can cost more than updating the points.
 const CHUNK: usize = 4096;
+const FILL_SMOOTHING_PASSES: usize = 50;
 
 /// Propagate weights from fixed neighbours into `inside`, then smooth for 50 iterations.
 /// For the same result as a full fill, include every free point reachable from `inside`
@@ -200,7 +201,7 @@ pub fn fill(shape: &Shape, cur: &mut [W], fixed: &[bool], inside: &[usize]) {
     }
     let free: Vec<usize> = inside.iter().copied().filter(|&n| !shape.next[n].is_empty()).collect();
     let mut next: Vec<W> = vec![W::default(); free.len()];
-    for _ in 0..50 {
+    for _ in 0..FILL_SMOOTHING_PASSES {
         let seen = &*cur;
         next.par_iter_mut()
             .zip(&free)

@@ -44,6 +44,7 @@ pub(crate) fn ordered(next: &mut [Vec<usize>]) -> Vec<usize> {
         e.sort_unstable();
         e.dedup();
     });
+    // Eliminate high-degree nodes last to limit fill in the remaining graph.
     let dense = ((10.0 * (n as f64).sqrt()) as usize).max(16);
     let mut node = vec![Node::Variable; n];
     let last: Vec<usize> = (0..n).filter(|&i| next[i].len() > dense).collect();

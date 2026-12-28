@@ -4,10 +4,13 @@
 use super::{Groups, Near};
 use crate::Vec3;
 
+const LCG_MULTIPLIER: u64 = 6_364_136_223_846_793_005;
+const LCG_INCREMENT: u64 = 1_442_695_040_888_963_407;
+
 fn scattered(n: usize, seed: u64) -> Vec<Vec3> {
     let mut s = seed;
     let mut next = || {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s.wrapping_mul(LCG_MULTIPLIER).wrapping_add(LCG_INCREMENT);
         (s >> 11) as f64 / (1u64 << 53) as f64
     };
     (0..n).map(|_| [next() * 2.0 - 1.0, next() * 0.4, next() * 1.7]).collect()
@@ -47,7 +50,7 @@ fn of_points_equally_near_the_lowest_is_found_and_none_among_none() {
     let mut grid: Vec<Vec3> = (0..216).map(|k| [(k % 6) as f64, (k / 6 % 6) as f64, (k / 36) as f64]).collect();
     let mut s = 5u64;
     for at in (1..grid.len()).rev() {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s.wrapping_mul(LCG_MULTIPLIER).wrapping_add(LCG_INCREMENT);
         grid.swap(at, (s >> 33) as usize % (at + 1));
     }
     let near = Near::new(grid.clone());
