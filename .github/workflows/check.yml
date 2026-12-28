@@ -84,6 +84,13 @@ jobs:
           lscpu >> target/environment.txt
           python3 tools/compare.py > target/timings.txt
           cat target/timings.txt
+      - name: Record bounded timings and peak allocations
+        run: |
+          for workers in 1 8; do
+            output="target/measurements/bounded-${workers}.txt"
+            RAYON_NUM_THREADS="$workers" cargo run --release --locked --manifest-path tools/measure/Cargo.toml --example bounded > "$output"
+            cat "$output"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: measurements

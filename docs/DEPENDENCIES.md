@@ -4,7 +4,8 @@ The [root manifest](../Cargo.toml) owns package versions, the Rust version and s
 Only weights and sculpt need dependencies outside Contour.
 
 - [Tacet](https://github.com/tonewright/tacet) provides `fx-hash` for the weld lookup and sculpt maps. Overtone stores the same
-  `FxMap` type. Keep consumers on a matching revision while this type crosses the API boundary.
+  `FxMap` type. Contour 0.2.0 pins [Tacet 0.2.1](https://github.com/tonewright/tacet/commit/9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9).
+  Use the same Git URL and revision when naming the map type in a consumer.
   The hash is for internally derived numeric keys. Never serialize hash values or depend on map order.
 - **Rayon** runs independent work across points. The lockfile also contains its transitive dependencies.
   Set `RAYON_NUM_THREADS` before launching a benchmark if you need repeatable worker counts.

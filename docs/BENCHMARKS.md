@@ -1,8 +1,8 @@
 # Geometry benchmark record
 
-Measured on 2026-12-25 using release builds on a shared Windows x86-64 Intel Core i9-13900KF,
+Measured on 2026-12-28 using release builds on a shared Windows x86-64 Intel Core i9-13900KF,
 Rust 1.95.0. Baseline [ee23c0c](https://github.com/tonewright/contour/commit/ee23c0c95d93a7692081a8148b5bc6661da62195)
-and the reviewed implementation used the same [harness](../tools/measure/src/main.rs) and measurement lockfile.
+and Contour 0.2.0 used the same [harness](../tools/measure/src/main.rs) and measurement lockfile.
 
 ## Results
 
@@ -10,24 +10,28 @@ Median microseconds per operation. Lower is faster. Compare each pair of columns
 The eight-worker run used process affinity mask `0x5555` and the single-worker run used `0x1000`.
 Worker count affects Rayon calls. Other differences between runs reflect CPU scheduling and system load.
 
-| Operation | Baseline, 8 | Reviewed, 8 | Baseline, 1 | Reviewed, 1 |
+| Operation | Baseline, 8 | 0.2.0, 8 | Baseline, 1 | 0.2.0, 1 |
 | --- | ---: | ---: | ---: | ---: |
-| Select 8 of 8 | 0.0248 | 0.0233 | 0.0399 | 0.0389 |
-| Pack 8 weights | 0.1479 | 0.0891 | 0.2186 | 0.1180 |
-| Select 8 of 512 | 205.34 | 12.14 | 318.56 | 21.75 |
-| Smooth 64 points, three passes | 23.10 | 14.37 | 102.06 | 24.90 |
-| Smooth 576 points, three passes | 166.23 | 157.08 | 397.68 | 391.22 |
-| Build a 19,602-triangle index, including input clone | 3,497.20 | 3,362.37 | 5,497.87 | 4,750.23 |
-| Radius 40 query on a flat grid | 490.80 | 24.55 | 596.10 | 43.05 |
-| One brush stroke including setup | 2,220.74 | 1,176.34 | 3,895.68 | 1,726.16 |
-| Compute normals on 10,000 vertices | 98.30 | 90.25 | 135.22 | 121.61 |
-| Sample a prepared brush | — | 2.94 | — | 3.72 |
+| Select 8 of 8 | 0.0231 | 0.0254 | 0.0219 | 0.0247 |
+| Pack 8 weights | 0.1373 | 0.0761 | 0.1333 | 0.0730 |
+| Select 8 of 512 | 201.80 | 11.95 | 190.91 | 11.33 |
+| Smooth 64 points, three passes | 25.67 | 12.69 | 75.08 | 12.73 |
+| Smooth 576 points, three passes | 172.49 | 160.76 | 237.97 | 240.25 |
+| Build a 19,602-triangle index, including input clone | 3,303.53 | 3,182.13 | 3,198.07 | 2,989.07 |
+| Radius 40 query on a flat grid | 473.90 | 25.35 | 457.65 | 24.35 |
+| One brush stroke including setup | 2,380.26 | 1,199.50 | 2,184.20 | 1,095.94 |
+| Compute normals on 10,000 vertices | 93.52 | 80.06 | 87.72 | 77.37 |
+| Sample a prepared brush | — | 2.32 | — | 2.22 |
 
-The clearest improvements are the large influence list and the flat-grid query. Most skinning
-inputs have far fewer than 512 influences. The 8-to-8 selection path changed little. Normal
-generation, medium smoothing and tree construction varied across runs, so small differences on
-these workloads are inconclusive. The prepared brush excludes graph construction and returns
-borrowed hits. It pays off only while the surface stays fixed.
+The extraction baseline predates the 0.1.0 release. These measurements cover the cumulative
+changes since extraction. Selection from long influence lists and radius queries were faster
+in both configurations. Selecting eight of eight took 2–3 ns longer per call than the
+baseline. The prepared brush excludes graph construction.
+
+The table uses the final run with lower overall host load. Parallel work was sensitive to scheduling.
+For example, the 576-point control took 233.83–241.73 µs with one worker and
+141.88–164.07 µs with eight in the 0.2.0 trials. Use the timings to size workloads
+and repeat on an idle host before drawing conclusions about parallel speedups.
 
 ## Reproduce
 
@@ -46,9 +50,9 @@ It defaults to eight Rayon workers. Set `RAYON_NUM_THREADS=1` for the second con
 Set CPU affinity externally if needed. The script leaves machine scheduling policy unchanged.
 
 Each trial warms each operation once, times 11 batches and reports the median per-call time.
-The table takes the median of those five trial medians. Inputs are deterministic. Results pass
-through `black_box`. The benchmark includes result allocation and destruction when the API owns
-the result. Construction outside the timed closure is excluded.
+We repeated the comparison twice and report the median of the final five trial medians.
+Inputs are deterministic. Results pass through `black_box`. The benchmark includes allocation
+and destruction of owned results. Construction outside the timed closure is excluded.
 
 ## Fixtures and limits
 
@@ -62,44 +66,65 @@ the result. Construction outside the timed closure is excluded.
 
 ## Bounded operations
 
-Measured 2026-12-26 on Windows x86-64, Intel Core i9-13900KF, Rust 1.95.0.
-Run the [synthetic benchmark](../tools/measure/examples/bounded.rs) twice with
-`RAYON_NUM_THREADS` set to 1 and 8.
+Run the [synthetic benchmark](../tools/measure/examples/bounded.rs) with
+`RAYON_NUM_THREADS` set to 1 and 8. CI includes both outputs in the measurements artifact.
 
 ```sh
 cargo run --release --locked --manifest-path tools/measure/Cargo.toml --example bounded
 ```
 
-Times are median microseconds per call across 11 batches after warmup. Each small batch has
-100 calls and each large batch has one. Heap columns show one extra warmed call with eight
-workers. They count allocations including resizes and the peak additional live bytes requested
-from Rust's global allocator. Resizes replace the old size. The count excludes input fixtures,
-thread stacks, allocator overhead and any process memory outside this allocator.
+These measurements used the same compiler, platform and CPU masks as the comparison above.
+Each process warms up, then times 11 batches of 100 calls for the small grid or one call
+for the large grid. The table gives the median of five process medians per worker count.
+
+The last two columns give the highest peak live bytes and allocation counts observed in
+a separate warmed call per run with eight workers. The global allocator counts resizes,
+including any concurrent worker allocations. It excludes prebuilt fixtures, thread stacks
+and allocator overhead. Resizing replaces the old allocation size in the byte count.
 
 | Grid | Operation | 1 worker (µs) | 8 workers (µs) | Peak bytes | Allocations |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 8×8 | One search per point | 11.69 | 11.67 | 0 | 0 |
-| 8×8 | Two searches per point | 23.04 | 23.16 | 0 | 0 |
-| 8×8 | Measure 8 pairs | 0.18 | 0.19 | 192 | 2 |
-| 8×8 | Build stencil | 2.78 | 2.83 | 7,952 | 16 |
-| 8×8 | Smooth 1 channel | 1.64 | 1.64 | 448 | 1 |
-| 8×8 | Smooth 8 channels | 2.67 | 2.70 | 3,584 | 1 |
-| 8×8 | Smooth 32 channels | 5.38 | 5.26 | 14,336 | 1 |
-| 128×128 | One search per point | 5,306.10 | 4,764.80 | 0 | 0 |
-| 128×128 | Two searches per point | 10,101.60 | 9,490.60 | 0 | 0 |
-| 128×128 | Measure 128 pairs | 1.10 | 1.10 | 3,072 | 6 |
-| 128×128 | Build stencil | 1,697.80 | 1,547.20 | 2,093,072 | 36 |
-| 128×128 | Smooth 1 channel | 493.60 | 431.70 | 130,048 | 1 |
-| 128×128 | Smooth 8 channels | 1,063.60 | 739.20 | 1,040,384 | 1 |
-| 128×128 | Smooth 32 channels | 3,718.10 | 2,742.50 | 4,161,536 | 1 |
+| 8×8 | One search per point | 12.22 | 12.12 | 0 | 0 |
+| 8×8 | Two searches per point | 24.63 | 23.70 | 0 | 0 |
+| 8×8 | 8 coincident pairs | 0.15 | 0.15 | 192 | 2 |
+| 8×8 | 8 diagonal pairs | 0.16 | 0.16 | 192 | 2 |
+| 8×8 | Build stencil | 2.96 | 2.91 | 7,952 | 16 |
+| 8×8 | Smooth 1 channel | 1.67 | 1.65 | 448 | 1 |
+| 8×8 | Smooth 8 channels | 3.14 | 3.05 | 3,584 | 1 |
+| 8×8 | Smooth 32 channels | 5.88 | 5.47 | 14,336 | 1 |
+| 128×128 | One search per point | 5,162.00 | 5,142.40 | 0 | 0 |
+| 128×128 | Two searches per point | 9,867.60 | 9,924.30 | 0 | 0 |
+| 128×128 | 128 coincident pairs | 0.90 | 0.80 | 3,072 | 6 |
+| 128×128 | 128 diagonal pairs | 1.00 | 0.90 | 3,072 | 6 |
+| 128×128 | Build stencil | 1,860.20 | 1,794.00 | 2,093,072 | 36 |
+| 128×128 | Smooth 1 channel | 514.10 | 215.50 | 137,648 | 5 |
+| 128×128 | Smooth 8 channels | 1,169.50 | 636.10 | 1,040,384 | 1 |
+| 128×128 | Smooth 32 channels | 4,007.70 | 2,663.50 | 4,161,536 | 1 |
 
 Each query cell has two triangles on each of two parallel sheets. One sample per cell searches
 a prebuilt tree with radius 0.25. The optional second predicate excludes the first sheet.
-A second search cost about 0.29 µs per point on the larger fixture. Use [two independent
+Both paths use the same tree and allocate no memory during queries. Use [two independent
 queries](WORKFLOWS.md#find-a-competing-surface) until a caller profile justifies a combined
 traversal. Only large smoothing calls use the worker pool.
 
 The smoothing grid has horizontal and vertical edges, a duplicate first row of approved
-split vertices and a fixed last row. Pair measurement uses zero radius. Timed smoothing
-includes resetting the input and three passes at strength 0.5 on a prebuilt stencil.
-Scratch space is eight bytes per active point per channel, independent of pass count.
+split vertices and a fixed last row. Contact tests measure coincident points at zero radius
+and diagonal offsets of `[2, 2, 1] / 16384` at a radius of `3 / 16384`. All pairs must qualify.
+Timed smoothing includes resetting the input and three passes at strength 0.5 on a prebuilt
+stencil. Scratch space is eight bytes per active point per channel, independent of pass count.
+
+### Variation under load
+
+The first two runs showed substantial contention. The tables above use the third run,
+when CPU use was lower. These are the medians for three passes over the 128×128 grid
+with 32 channels. CPU use covers the entire host during the bounded benchmark.
+
+| Run | CPU use, 1 worker | Time, 1 worker | CPU use, 8 workers | Time, 8 workers |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 94.6% | 7.85 ms | 94.5% | 4.98 ms |
+| 2 | 74.5% | 4.33 ms | 93.7% | 6.58 ms |
+| 3 | 59.2% | 4.01 ms | 58.6% | 2.66 ms |
+
+In the final run the five process medians ranged from 3.95 to 4.07 ms with one worker
+and from 2.61 to 3.26 ms with eight. The 32-channel pass used a single 4,161,536-byte
+scratch allocation in each measurement.

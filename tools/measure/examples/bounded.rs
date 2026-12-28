@@ -64,7 +64,7 @@ fn measure<T>(label: &str, loops: usize, mut run: impl FnMut() -> T) {
         *sample = start.elapsed().as_secs_f64() * 1e6 / loops as f64;
     }
     samples.sort_by(f64::total_cmp);
-    println!("{label:23} {:10.2} us   {peak:10} B   {count:8} allocations", samples[5]);
+    println!("{label:23} {:10.2} us   {peak:10} B   {count:8} allocations", samples[samples.len() / 2]);
 }
 
 fn queries(side: usize, loops: usize) {
@@ -113,6 +113,13 @@ fn grid(side: usize, loops: usize) {
     let mut editable = vec![true; n + side];
     editable[n - side..n].fill(false);
     measure("contacts", loops, || contacts(&positions, &seams, 0., |_, _| true).unwrap());
+    // A diagonal pair exactly at the radius exercises all three coordinates.
+    const UNIT: f64 = 1. / 16_384.;
+    for p in &mut positions[n..] {
+        *p = contour_math::add(*p, [2. * UNIT, 2. * UNIT, UNIT]);
+    }
+    assert_eq!(contacts(&positions, &seams, 3. * UNIT, |_, _| true).unwrap().len(), seams.len());
+    measure("diagonal contacts", loops, || contacts(&positions, &seams, 3. * UNIT, |_, _| true).unwrap());
     measure("build stencil", loops, || Stencil::new(&editable, &edges, &seams).unwrap());
     let stencil = Stencil::new(&editable, &edges, &seams).unwrap();
     for channels in [1, 8, 32] {
