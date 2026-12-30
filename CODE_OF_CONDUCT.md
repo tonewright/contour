@@ -13,9 +13,10 @@ sharing private information without permission are prohibited.
 if a maintainer is involved or a visible request would put you at risk.
 
 Contact an uninvolved maintainer privately or
-[request a private contact](https://github.com/tonewright/contour/issues/new?template=contact.md).
+[request a private contact](https://github.com/tonewright/contour/issues/new?template=issue.yml&title=Private%20contact%20request).
 The request and your username are visible to everyone who can read the repository.
-Leave the template unchanged and share details only through a private channel.
+Share details only through a private channel.
+In the issue form, choose **Other** and write only “Please provide a private way to contact a maintainer.”
 
 Uninvolved maintainers can request changes, remove content or restrict access.
 A different organization owner can review an appeal.
