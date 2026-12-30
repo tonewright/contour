@@ -141,6 +141,6 @@ See [dependencies](docs/DEPENDENCIES.md) for the other crates.
 [Performance guide](docs/PERFORMANCE.md) · [Blender round trips](docs/INTEROPERABILITY.md)
 
 [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) ·
-[Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [Source history](docs/PROVENANCE.md)
+[Code of conduct](https://github.com/tonewright/.github/blob/main/CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [Source history](docs/PROVENANCE.md)
 
 Licensed under [GPL-3.0-or-later](LICENSE).
