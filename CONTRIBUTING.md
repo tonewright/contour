@@ -7,6 +7,10 @@ Use rustup with the pinned stable toolchain and [a checkout of Contour](README.m
 regression test in the owning package. For example, run `cargo test --locked -p contour-math weld`
 to check grid rounding. Compare the old and new results for affected consumers when possible.
 
+For a bug report, include the crate, function, units, tolerances and a minimal Rust example with
+synthetic inputs. Give the revision, Rust version, OS and CPU architecture. For a slowdown, add mesh
+size, thread count, build profile and timing method.
+
 ## Verification
 
 Run the following from the root. Set `RUSTDOCFLAGS` to `-D warnings -D missing_docs` for the
