@@ -6,11 +6,8 @@ This policy covers `main` and the latest release.
    **Report a vulnerability** if available.
 2. Include the revision, Rust version, target architecture, affected function and observed impact.
    Supply a small synthetic example. Remove personal data, credentials, local paths and private meshes.
-3. If the reporting button is unavailable, contact a maintainer privately or
-   [request a private contact](https://github.com/tonewright/contour/issues/new?template=issue.yml&title=Private%20contact%20request).
-   The request and your username are visible to everyone who can read the repository.
-   Wait for a private channel before sharing details.
-   In the issue form, choose **Other** and write only “Please provide a private way to contact a maintainer.”
+3. If the button is unavailable, follow
+   [Tonewright’s reporting instructions](https://github.com/tonewright/.github/blob/main/SECURITY.md) to request a private contact.
 
 Keep sensitive information out of public issues, pull requests and CI output. Maintainers coordinate
 fixes, regression tests and downstream notifications privately.

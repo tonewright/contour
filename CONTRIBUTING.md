@@ -1,6 +1,6 @@
 # Contributing to Contour
 
-Read the [shared guide](CLAUDE.md), [code of conduct](CODE_OF_CONDUCT.md) and
+Read the [shared guide](CLAUDE.md), [code of conduct](https://github.com/tonewright/.github/blob/main/CODE_OF_CONDUCT.md) and
 [geometry contracts](docs/BOUNDARIES.md). Report sensitive issues [privately](SECURITY.md).
 
 Use rustup with the pinned stable toolchain and [a checkout of Contour](README.md#install). Work on one behavior at a time. Start with a synthetic
